@@ -30,7 +30,7 @@ const dancingScript = Dancing_Script({
 const SITE_URL = "https://easonhuang.dev";
 const SITE_NAME = "eason huang";
 const SITE_DESCRIPTION =
-  "software engineer working on full-stack and ai/ml. currently at nokia, previously factful and eurekahacks.";
+  "cs at waterloo working on ml systems and inference. currently a research engineer at wat.ai, previously nokia, factful and eurekahacks.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -48,6 +48,8 @@ export const metadata: Metadata = {
     "full-stack",
     "ai",
     "ml",
+    "waterloo",
+    "wat.ai",
     "nokia",
     "factful",
     "eurekahacks",
