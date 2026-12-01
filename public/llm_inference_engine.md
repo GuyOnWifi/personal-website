@@ -14,7 +14,7 @@ glossary:
   decode: "generating new tokens, one per request per step, reading everything earlier from the KV cache."
   HBM: "the GPU's main memory (VRAM): large, but far slower than the on-chip memory kernels compute from."
 ---
-<video src="/llm_inference_engine/engine-hero.mp4" poster="/llm_inference_engine/engine-hero.webp"></video>
+<img src="/llm_inference_engine/engine-map.webp" alt="Inference engine overview: scheduler, overlap scheduling, ragged batch, paged KV cache and the Qwen3 model, with each optimization in red" width="2400" height="1841" data-no-caption>
 
 **TL;DR:** Running an LLM is a simple loop. Serving it up to many users, making it fast, and fully utilizing the GPU is a systems problem. Through 10 optimizations, I'll show how to build an inference engine to serve up Qwen3-0.6B, getting close to the open-source engines behind most inference APIs (vLLM & SGLang).
 
@@ -109,7 +109,7 @@ class Engine(Protocol):
 
 ## Static Batching 
 
-Generating tokens is very memory intensive. The GPU has to stream the entire model's weights from memory for every decode step, which only generates one token per sequence. For example, Qwen3-0.6B takes roughly 1.2 GB (bf16) in model weights. Assuming a memory bandwidth of 360 GB/s (on my 3060), 
+Generating tokens is memory-bound. The GPU has to stream the entire model's weights from memory for every decode step, which only generates one token per sequence. For example, Qwen3-0.6B takes roughly 1.2 GB (bf16) in model weights. Assuming a memory bandwidth of 360 GB/s (on my 3060)[^13], 
 
 $$
 \text{TPS} = \frac{\text{Memory Bandwidth}}{\text{Model Weight Size}} = \frac{360}{1.2}=300\;\text{tok/s}
@@ -129,9 +129,10 @@ Code: [rung-01-naive](https://github.com/GuyOnWifi/scheduler/tree/rung-01-naive)
 
 ## KV Caching 
 
-Attention involves 3 vectors calculated from each embedding: key, query, value. Each one is calculated using a matmul, and is dependent on the output of the previous layer. This makes recomputing each one particularly expensive.
+Attention involves 3 vectors calculated from each embedding: key, query, value. Each one is calculated using a matmul, and is dependent on the output of the previous layer. This makes recomputing an entire sequence particularly expensive.
 
-The K and V of previous tokens don't change when we add a new token! So we can cache them. And since attention is **causal** (backward looking), we actually don't need to store queries, since old queries won't be reused. 
+
+The K and V of previous tokens don't change when we add a new token! So we can cache them.  Since attention is **causal** (backward looking), we actually don't need to store queries, since old queries won't be reused. 
 
 ![KV cache: reuse past keys, values](/llm_inference_engine/scheduler-03.webp)
 
@@ -145,29 +146,12 @@ We add positions to the BatchMeta
 +    positions: torch.Tensor
 ```
 
-We store our KV cache as one big PyTorch tensor:
-```diff
-+@dataclass
-+class KVCache:
-+    k: torch.Tensor  # (layers, batch, num_kv_heads, max_len, head_dim)
-+    v: torch.Tensor
-+
-+    @classmethod
-+    def alloc(
-+        cls, layers, batch, num_kv_heads, max_len, head_dim, device, dtype
-+    ) -> Self:
-+        return cls(
-+            torch.zeros(
-+                (layers, batch, num_kv_heads, max_len, head_dim),
-+                device=device,
-+                dtype=dtype,
-+            ),
-+            torch.zeros(
-+                (layers, batch, num_kv_heads, max_len, head_dim),
-+                device=device,
-+                dtype=dtype,
-+            ),
-+        )
+We store our KV cache as two big tensors, zero-allocated once up front:
+```python
+@dataclass
+class KVCache:
+    k: torch.Tensor  # (layers, batch, num_kv_heads, max_len, head_dim)
+    v: torch.Tensor
 ```
 
 And within the attention mechanism, we write to the KV cache as well as perform attention on it. 
@@ -208,7 +192,7 @@ Code: [rung-02-kv-cache](https://github.com/GuyOnWifi/scheduler/tree/rung-02-kv-
 
 ![Static versus continuous batching, slot by slot](/llm_inference_engine/scheduler-04.webp)
 
-We can improve our batching methods as well! Currently we wait until *all* sequences are done, which means long generations will stall short ones. We'll modify it so the queue is dynamic.
+We can improve our batching methods as well. Currently we wait until *all* sequences are done, which means long generations will stall short ones. We'll modify it so the queue is dynamic.
 
 If at any step, a sequence ends, it gets removed from the queue and a new one is added in. 
 
@@ -267,7 +251,7 @@ After processing the tokens:
 +self.running = [r for r in self.running if not r.done]
 ```
 
-Since we're no longer blocking waiting for our entire batch, we see insane improvements in TTFT p50 (2241 -> 57ms, 39x!). We see similar gains in E2E p50 (3740 -> 1622 ms) and max TPS (150 -> 224). TPOT remains unchanged since we only really change how we schedule, not the engine steps itself. 
+Since we're no longer blocking waiting for our entire batch, TTFT p50 drops from 2241 -> 57 ms (39x). We see similar gains in E2E p50 (3740 -> 1622 ms) and max TPS (150 -> 224). TPOT remains unchanged since we only really change how we schedule, not the engine steps itself. 
 
 This comes at the cost of higher ITL p99 (22.8 -> 75.9), since a new request's prefill causes a spike and stalls everyone's decode, which we'll solve in the next section. 
 
@@ -315,7 +299,7 @@ Code: [rung-04-chunked](https://github.com/GuyOnWifi/scheduler/tree/rung-04-chun
 
 Currently, our attention is materializing an $n \times n$ matrix. This is bad for 2 reasons:
 1) Moving that huge matrix in and out of HBM/VRAM is slow, which is necessary when the GPU needs to perform ops like softmax
-2) Uses O(n^2) space, which will constrain the maximum size of our KV cache
+2) Uses O(n^2) space, which means that running our model will need a lot of free space so that it won't OOM during inference, decreasing our KV cache size
 
 ![Every query scores against every key](/llm_inference_engine/scheduler-06.webp)
 
@@ -363,7 +347,7 @@ Before we can dive into the implementation, we'll have to make everything have *
 
 Ragged tensors store it as two elements: a list of "pointers" and the data. The $i$th element of the "pointers" is where the $i$th data starts in the data list. The $i+1$th element of pointers is where the $i$th data ends (non-inclusive). In other words, `data_ptr` stores the ranges of each piece of data. 
 
-This is optimal because it allows us to skip padding uneven sequences into a tensor, saving us memory. Many attention kernels, FlashInfer's included, use this layout. 
+This is optimal because it allows us to avoid padding uneven sequences into a tensor, saving us memory. Many attention kernels, FlashInfer's included, use this layout. 
 
 --- 
 
@@ -398,7 +382,9 @@ FlashInfer requires us to call plan() first with the indptr (the pointer part of
 
 Once we've stored into the KV cache, we just call FlashInfer's kernel on it to get our value. 
 
-This new attention kernel (and getting rid of padding) affects how fast we can decode, so it brings our TPOT p50 from 18.1 -> 10.6 ms and p99 from 29.4 -> 12.1. Because we're speeding up how long it takes to calculate a token, it also helps out with E2E, max TPS, and ITL. 
+This new attention kernel (and getting rid of padding)  speeds up our prefill, bringing our p99 latency from 191 -> 72.6ms.
+
+Thanks to the optimizations with ragged tensors + more optimized kernels, it also has an impact on our decode, bringing our TPOT p50 from 18.1 -> 10.6 ms and p99 from 29.4 -> 12.1. Because we're speeding up how long it takes to calculate a token, it also helps out with E2E, max TPS, and ITL. 
 
 Code: [rung-05-flash-attn](https://github.com/GuyOnWifi/scheduler/tree/rung-05-flash-attn) ([diff vs previous](https://github.com/GuyOnWifi/scheduler/compare/rung-04-chunked...rung-05-flash-attn))
 
@@ -408,7 +394,7 @@ Our current KV Cache allocates the maximum size for a fixed seq length, which is
 
 ![Contiguous KV fragments; paged blocks fit](/llm_inference_engine/scheduler-08.webp)
 
-We need a way of dynamically allocating KV cache. However, instead of the current approach with contiguous chunks (which will require dynamic resizing, leading to fragmentation), we'll store small pages, and an overall KV is a collection of these small pages[^2]. We only allocate the pages a request actually uses, so many more requests fit at once with no fragmentation. It also gives us an easy way to re-use KV across requests (which we'll cover soon, called prefix caching).
+We need a way of dynamically allocating KV cache. However, instead of the current approach with contiguous chunks (which will require dynamic resizing, leading to fragmentation), we'll store small pages, and an overall KV is a collection of these small pages[^2]. We only allocate the pages a request actually uses, so many more requests fit at once without **over-provisioning**. It also gives us an easy way to re-use KV across requests (which we'll cover soon, called prefix caching).
 
 We change the shape of our KV cache:
 ```diff
@@ -508,7 +494,7 @@ if len(r.toks) > self.page_size * len(r.pages_idx):
             r.pages_idx.append(self.free_kv_slots.popleft())
 ```
 
-We didn't really change much about our engine, except for the fact that it can now handle more concurrent requests with the same amount of memory. Our max TPS goes from 577 -> 1315 tok/s, while other metrics remain the same. 
+Now our engine handles more concurrent requests with the same amount of memory. Before, we fixed it at `n_batch=8` and we reserved the whole `max_len=2048` of KV cache, which will very rarely be fully utilized. Our paged KV cache allows each request to take a dynamic amount of memory. This increases our max TPS from 577 -> 1315 tok/s, while other metrics remain the same. 
 
 Code: [rung-06-paged](https://github.com/GuyOnWifi/scheduler/tree/rung-06-paged) ([diff vs previous](https://github.com/GuyOnWifi/scheduler/compare/rung-05-flash-attn...rung-06-paged))
 
@@ -626,7 +612,7 @@ On completion, we decrease the ref count of the block. Special care is handled i
 +            self.free_kv_slots[blk.block_idx] = blk
 ```
 
-We'll make a special benchmark for this, a shared-prefix workload (which is very similar to real world multi-turn chat workloads & system prompts). On this new workload, TTFT p50 goes down impressively from 47 -> 17.8 and p99 98 -> 31ms. 
+We'll make a special benchmark for this, a shared-prefix workload (which is very similar to real world multi-turn chat workloads & system prompts). On this new workload, TTFT p50 goes from 47 -> 17.8 ms and p99 98 -> 31ms. 
 
 Code: [rung-07-prefix](https://github.com/GuyOnWifi/scheduler/tree/rung-07-prefix) ([diff vs previous](https://github.com/GuyOnWifi/scheduler/compare/rung-06-paged...rung-07-prefix))
 
@@ -795,7 +781,7 @@ PyTorch eager mode runs separate kernels for each operation, reading & writing t
 ![Fusion: fewer round trips to memory](/llm_inference_engine/scheduler-15.webp)
 [Horace He's "Making Deep Learning Go Brrrr From First Principles"](https://horace.io/brrr_intro.html)
 
-The code to use compilation is extremely simple:
+Compiling is one line:
 ```python
 self.net.forward = torch.compile(self.net.forward, dynamic=True)
 ```
@@ -820,7 +806,7 @@ Code: [rung-10-compile](https://github.com/GuyOnWifi/scheduler/tree/rung-10-comp
 
 ## Final Results
 
-The serve benchmark above only has about one request in flight at a time, so I also swept the arrival rate from 1 to 16 req/s. At low load we're 0.3-0.5 ms/token behind both engines, but as batches grow that per-step overhead gets spread across more tokens: by 8 req/s we're ahead of vLLM, and we stay within ~6% of SGLang (single runs, so treat these as rough).
+The serve benchmark above only has about one request in flight at a time, so I also swept the arrival rate from 1 to 16 req/s. At low load we're 0.3-0.5 ms/token behind both engines, but as batches grow, the overhead gets spread across more tokens. By 8 req/s we're ahead of vLLM, and we stay within ~6% of SGLang.
 
 ![Load sweep: TPOT vs arrival rate](/llm_inference_engine/charts/sweep.webp)
 
@@ -910,5 +896,7 @@ I really enjoyed writing this, and I hope you learnt something from this too :)
 [^10]: PyTorch optimizations cause the in-place KV write to turn into a copy, update and copy back
 
 [^11]: This is because FlashInfer needs to know the lengths of the sequences to build a load-balanced schedule for the GPU
+
+[^13]: 360 GB/s and 51.2 TFLOP/s are the 3060's spec-sheet numbers, and they're what the roofline uses. My card is overclocked and measures about 403 GB/s and 55.7 TFLOP/s, so real numbers can land slightly above these estimates.
 
 [^12]: Our engine is benchmarked in-process: the bench driver calls `engine.step()` directly and timestamps tokens right away, with no HTTP, tokenization or detokenization. vLLM and SGLang are measured through their OpenAI-compatible HTTP servers with streaming. At ~4–5 ms per token that overhead isn't negligible, so this favors our engine.
