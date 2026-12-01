@@ -820,6 +820,10 @@ Implementing all of the rungs was very fun. The concepts were simple, but decidi
 
 I really enjoyed writing this, and I hope you learnt something from this too :)
 
+## Acknowledgements
+
+Thanks to Ian and Daniel for reading over a draft of this post.
+
 ## Resources
 - [Karpathy's GPT Video](https://www.youtube.com/watch?v=kCc8FmEb1nY) - go to when implementing transformers
 - [Excalidraw](https://excalidraw.com/) for all of the visuals
