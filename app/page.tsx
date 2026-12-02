@@ -74,6 +74,7 @@ export default function Home() {
       company: "Writeup",
       description:
         "vllm-style engine serving qwen3: continuous batching, paged kv cache and prefix caching for 2.1x throughput (120k views).",
+      icon: "/qwen.svg",
       link: "/blog/llm_inference_engine",
       type: "job" as const,
     },
@@ -82,6 +83,8 @@ export default function Home() {
       company: "Writeup",
       description:
         "beat OpenBLAS by 3% on a Ryzen 9950X with AVX-512, cache tiling and multithreading.",
+      icon: "/amd.svg",
+      iconMono: true,
       link: "/blog/optimizing_matmul",
       type: "job" as const,
     },
@@ -90,6 +93,7 @@ export default function Home() {
       company: "Writeup",
       description:
         "0 → 110% of cuBLAS on a consumer card, and the ncu work it took.",
+      icon: "/nvidia.svg",
       link: "/blog/gpu_matmul",
       type: "job" as const,
     },
@@ -98,6 +102,7 @@ export default function Home() {
       company: "Heartwood",
       description:
         "open-source android dashboard for health connect; 2,400+ downloads on f-droid and github.",
+      icon: "/heartwood.png",
       link: "https://github.com/GuyOnWifi/heartwood",
       type: "job" as const,
     },
