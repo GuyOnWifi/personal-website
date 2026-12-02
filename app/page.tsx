@@ -14,7 +14,7 @@ export default function Home() {
       title: "Research Engineer @",
       company: "WAT.ai",
       description:
-        "compute team: profiling and speeding up tts inference. moved the vocoder to bf16 for 13% faster time-to-first-audio.",
+        "adaptive inference for tts models: teaching them to think hard only when they need to.",
       icon: "/watai.png",
       link: "https://watai.ca",
       type: "job" as const,
@@ -49,7 +49,7 @@ export default function Home() {
       iconMono: true,
       link: "https://x.com/GuyOnWifi/status/2102046930188587292",
       description:
-        "bricked: ai agents to turn natural language into lego designs (inbound vc interest)",
+        "bricked: ai agents to turn natural language into lego designs",
       type: "job" as const,
     },
     {
@@ -70,19 +70,11 @@ export default function Home() {
       type: "job" as const,
     },
     {
-      title: "Built",
-      company: "Heartwood",
+      title: "Building an LLM Inference Engine",
+      company: "Writeup",
       description:
-        "open-source android dashboard for health connect; 2,400+ downloads on f-droid and github.",
-      link: "https://github.com/GuyOnWifi/heartwood",
-      type: "job" as const,
-    },
-    {
-      title: "Top 100 worldwide in",
-      company: "picoCTF 2025",
-      description: "started my love for arch linux",
-      icon: "/picoctf.svg",
-      link: "https://picoctf.org",
+        "vllm-style engine serving qwen3: continuous batching, paged kv cache and prefix caching for 2.1x throughput (120k views).",
+      link: "/blog/llm_inference_engine",
       type: "job" as const,
     },
     {
@@ -102,11 +94,11 @@ export default function Home() {
       type: "job" as const,
     },
     {
-      title: "Building an LLM Inference Engine",
-      company: "Writeup",
+      title: "Built",
+      company: "Heartwood",
       description:
-        "vllm-style engine serving qwen3: continuous batching, paged kv cache and prefix caching for 2.1x throughput.",
-      link: "/blog/llm_inference_engine",
+        "open-source android dashboard for health connect; 2,400+ downloads on f-droid and github.",
+      link: "https://github.com/GuyOnWifi/heartwood",
       type: "job" as const,
     },
   ];
