@@ -887,7 +887,7 @@ Thanks to Ian and Daniel for reading over a draft of this post.
 
 [^2]: This takes inspiration from virtual memory in operating systems: a table maps each request's logical KV positions to blocks, the same way a page table maps virtual pages to physical memory ([Kwon et al., 2023](https://arxiv.org/abs/2309.06180)).
 
-[^4]: vLLM sidesteps this by keeping the attention eager, while recording graphs for all the rest of the operations, since those operate on a per-token level, not per-sequence. SGLang avoids this issue entirely, since their scheduler never mixes prefill/decode
+[^4]: vLLM has a couple ways around this. It can record piecewise graphs for all the ops (since they operate per-token) except attention, which runs eagerly in between. It can also record a full graph, attention included, depending on the attention backend (like FlashAttention3). SGLang avoids this problem since their scheduler doesn't mix prefill/decode, but that can be changed with `--enable-mixed-chunk` (thanks to Reese for pointing this out!)
 
 [^5]: SGLang instead stores cached prefixes in a [radix tree](https://en.wikipedia.org/wiki/Radix_tree) (RadixAttention, [Zheng et al., 2023](https://arxiv.org/abs/2312.07104)). This allows token-level rather than block-level prefix matching, and scheduling policies that use the tree's structure.
 
