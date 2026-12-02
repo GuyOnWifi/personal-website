@@ -75,6 +75,7 @@ export default function Home() {
       description:
         "vllm-style engine serving qwen3: continuous batching, paged kv cache and prefix caching for 2.1x throughput (120k views).",
       icon: "/qwen.svg",
+      iconMono: true,
       link: "/blog/llm_inference_engine",
       type: "job" as const,
     },
@@ -102,7 +103,8 @@ export default function Home() {
       company: "Heartwood",
       description:
         "open-source android dashboard for health connect; 2,400+ downloads on f-droid and github.",
-      icon: "/heartwood.png",
+      icon: "/heartwood.svg",
+      iconMono: true,
       link: "https://github.com/GuyOnWifi/heartwood",
       type: "job" as const,
     },
