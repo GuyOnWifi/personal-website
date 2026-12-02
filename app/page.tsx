@@ -104,7 +104,6 @@ export default function Home() {
       description:
         "open-source android dashboard for health connect; 2,400+ downloads on f-droid and github.",
       icon: "/heartwood.svg",
-      iconMono: true,
       link: "https://github.com/GuyOnWifi/heartwood",
       type: "job" as const,
     },
