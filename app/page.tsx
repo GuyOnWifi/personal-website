@@ -73,7 +73,7 @@ export default function Home() {
       title: "Building an LLM Inference Engine",
       company: "Writeup",
       description:
-        "vllm-style engine serving qwen3: continuous batching, paged kv cache and prefix caching for 2.1x throughput (120k views).",
+        "vllm-style engine serving qwen3: continuous batching, paged kv cache and prefix caching. 14x throughput (150 → 2143 tok/s), ~98% of vllm on an rtx 3060 (120k views).",
       icon: "/qwen.svg",
       iconMono: true,
       link: "/blog/llm_inference_engine",
