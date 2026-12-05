@@ -566,6 +566,8 @@ We ended up at 9.66 TFLOP/s - which is **110%** of cuBLAS at 4096^3.
 Probably going to try this on Tensor Cores with fp16 datatypes. Tensor Cores are going to be very different, but it'll unlock a huge FLOP gain. 
 
 All code can be found here: https://github.com/GuyOnWifi/gpu-matmul-rung
+
+Next up, I used these GPU ideas in a bigger system: [building an LLM inference engine from scratch](/blog/llm_inference_engine), which gets to ~98% of vLLM's throughput on the same RTX 3060.
 ## Resources
 
 - https://modal.com/gpu-glossary - very great for getting started into GPU land.

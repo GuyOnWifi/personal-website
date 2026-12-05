@@ -121,16 +121,81 @@ function extractToc(markdown: string): TocItem[] {
     return items;
 }
 
+const SITE_URL = "https://easonhuang.dev";
+/** matches the Person node in app/layout.tsx */
+const AUTHOR_ID = `${SITE_URL}/#person`;
+
 interface PostMeta {
     title?: string;
+    /** <title> / og:title when it should differ from the on-page h1 */
+    seoTitle?: string;
     image?: string;
+    imageAlt?: string;
     description?: string;
-    date?: string;
+    /** line under the h1; defaults to description (which is written for search snippets) */
+    subtitle?: string;
+    /** gray-matter turns a bare YYYY-MM-DD into a Date */
+    date?: string | Date;
+    /** last meaningful content edit; feeds dateModified and the sitemap */
+    updated?: string | Date;
     tags?: string[];
+    /** schema.org `about`: the main concepts the post covers */
+    about?: string[];
+    /** schema.org articleSection, e.g. "ML systems" */
+    section?: string;
+    /** source repo for the code in the post */
+    repo?: string;
     /** keep the post's own casing instead of the site-wide lowercase */
     keepCase?: boolean;
     /** term -> one-line definition, shown on hover (lib/rehypeGlossary.ts) */
     glossary?: Record<string, string>;
+}
+
+const toISO = (d: string | Date | undefined) => (d ? new Date(d).toISOString() : undefined);
+
+/** Markdown inline syntax -> plain text, for structured data. */
+function stripInline(md: string) {
+    return normalize(
+        md
+            .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+            .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+            .replace(/\[\^[^\]]+\]/g, "")
+            .replace(/<[^>]+>/g, "")
+            .replace(/[*_`$]/g, "")
+    );
+}
+
+/**
+ * Question/answer pairs from a `## FAQ` section (each `### question` followed
+ * by its answer), emitted as FAQPage structured data.
+ */
+function extractFaq(markdown: string): { q: string; a: string }[] {
+    const m = /^## (?:FAQ|Frequently Asked Questions)\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(markdown);
+    if (!m) return [];
+    return m[1]
+        .split(/^### /m)
+        .slice(1)
+        .map((chunk) => {
+            const [q, ...rest] = chunk.split("\n");
+            return { q: stripInline(q), a: stripInline(rest.join(" ")) };
+        })
+        .filter((f) => f.q && f.a);
+}
+
+/** Unique outbound links in the post, cited as sources in structured data. */
+function extractCitations(markdown: string, repo?: string): string[] {
+    const urls = new Set<string>();
+    for (const [, url] of markdown.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)) {
+        if (url.startsWith(SITE_URL)) continue;
+        if (repo && url.startsWith(repo)) continue;
+        urls.add(url);
+    }
+    return [...urls];
+}
+
+function countWords(markdown: string) {
+    const prose = markdown.replace(/^(```|~~~)[\s\S]*?^\1/gm, "").replace(/\$\$[\s\S]*?\$\$/g, "");
+    return stripInline(prose).split(/\s+/).filter((w) => /\w/.test(w)).length;
 }
 
 export async function generateStaticParams() {
@@ -166,9 +231,15 @@ export async function generateMetadata({
         `${title}. a post by eason huang.`;
     const url = `/blog/${slug}`;
     const ogImage = meta.image || "/og.png";
+    const ogAlt = meta.imageAlt || title;
+    // The byline is already in the author meta tag and JSON-LD, so the title
+    // spends its characters on what the post is about.
+    const seoTitle = meta.seoTitle || title;
     return {
-        title,
+        title: { absolute: seoTitle },
         description,
+        keywords: meta.tags,
+        authors: [{ name: "eason huang", url: SITE_URL }],
         alternates: { canonical: url },
         // Next replaces these blocks rather than merging them, so the image and
         // handle from the root layout have to be restated here or posts unfurl
@@ -176,18 +247,19 @@ export async function generateMetadata({
         openGraph: {
             type: "article",
             url,
-            title: `${title} by eason huang`,
+            title: seoTitle,
             description,
-            authors: ["eason huang"],
-            publishedTime: meta.date,
+            authors: [SITE_URL],
+            publishedTime: toISO(meta.date),
+            modifiedTime: toISO(meta.updated ?? meta.date),
             tags: meta.tags,
-            images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+            images: [{ url: ogImage, width: 1200, height: 630, alt: ogAlt }],
         },
         twitter: {
             card: "summary_large_image",
-            title: `${title} by eason huang`,
+            title: seoTitle,
             description,
-            images: [ogImage],
+            images: [{ url: ogImage, alt: ogAlt }],
             creator: "@guyonwifi",
         },
     };
@@ -207,6 +279,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     const meta = data as PostMeta;
     const title = meta.title || slugToTitle(slug);
     const description = meta.description;
+    const subtitle = meta.subtitle ?? description;
     // A bare <video> inside Markdown is phrasing content, so react-markdown
     // wraps it in a <p>; mapping it to the block-level player then produces
     // invalid p > figure markup (and a hydration mismatch). Turn it into a
@@ -224,18 +297,61 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         return tocIds.get(text)?.shift() ?? slugify(text);
     };
     const stat = fs.statSync(filePath);
-    const publishedISO = meta.date ? new Date(meta.date).toISOString() : stat.birthtime.toISOString();
+    const publishedISO = toISO(meta.date) ?? stat.birthtime.toISOString();
     const publishedDate = new Date(publishedISO);
+    const postUrl = `${SITE_URL}/blog/${slug}`;
+    const faq = extractFaq(content);
+    const citations = extractCitations(content, meta.repo);
     const jsonLd = {
         "@context": "https://schema.org",
-        "@type": "BlogPosting",
-        headline: title,
-        description,
-        author: { "@type": "Person", name: "eason huang", url: "https://easonhuang.dev" },
-        datePublished: publishedISO,
-        dateModified: stat.mtime.toISOString(),
-        keywords: meta.tags,
-        mainEntityOfPage: `https://easonhuang.dev/blog/${slug}`,
+        "@graph": [
+            {
+                "@type": ["BlogPosting", "TechArticle"],
+                "@id": `${postUrl}#article`,
+                headline: meta.seoTitle || title,
+                ...(meta.seoTitle && meta.seoTitle !== title ? { alternativeHeadline: title } : {}),
+                description,
+                url: postUrl,
+                mainEntityOfPage: postUrl,
+                image: new URL(meta.image || "/og.png", SITE_URL).href,
+                author: { "@id": AUTHOR_ID },
+                publisher: { "@id": AUTHOR_ID },
+                datePublished: publishedISO,
+                // mtime is the deploy checkout time on Vercel, not an edit time
+                dateModified: toISO(meta.updated) ?? publishedISO,
+                inLanguage: "en",
+                isPartOf: { "@type": "Blog", "@id": `${SITE_URL}/blog#blog`, url: `${SITE_URL}/blog`, name: "eason huang — blog" },
+                ...(meta.section ? { articleSection: meta.section } : {}),
+                keywords: meta.tags,
+                wordCount: countWords(content),
+                ...(meta.about?.length ? { about: meta.about.map((name) => ({ "@type": "Thing", name })) } : {}),
+                ...(meta.repo
+                    ? { isBasedOn: { "@type": "SoftwareSourceCode", codeRepository: meta.repo } }
+                    : {}),
+                ...(citations.length ? { citation: citations } : {}),
+            },
+            {
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                    { "@type": "ListItem", position: 1, name: "home", item: `${SITE_URL}/` },
+                    { "@type": "ListItem", position: 2, name: "blog", item: `${SITE_URL}/blog` },
+                    { "@type": "ListItem", position: 3, name: title, item: postUrl },
+                ],
+            },
+            ...(faq.length
+                ? [
+                      {
+                          "@type": "FAQPage",
+                          "@id": `${postUrl}#faq`,
+                          mainEntity: faq.map(({ q, a }) => ({
+                              "@type": "Question",
+                              name: q,
+                              acceptedAnswer: { "@type": "Answer", text: a },
+                          })),
+                      },
+                  ]
+                : []),
+        ],
     };
 
     return (
@@ -250,8 +366,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 <h1 className="text-4xl md:text-5xl xl:-mx-28 font-bold text-foreground mb-6 leading-tight text-center">
                     {title}
                 </h1>
-                {description && (
-                    <p className="text-lg opacity-70 mb-6 leading-relaxed text-center">{description}</p>
+                {subtitle && (
+                    <p className="text-lg opacity-70 mb-6 leading-relaxed text-center">{subtitle}</p>
                 )}
                 <div className="flex flex-wrap items-center justify-center gap-6 opacity-50 border-b border-foreground/10 pb-8">
                     <div className="flex items-center gap-2">

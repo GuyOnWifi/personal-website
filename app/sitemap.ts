@@ -15,7 +15,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       const raw = fs.readFileSync(path.join(publicDir, file), "utf-8");
       const { data } = matter(raw);
       const stat = fs.statSync(path.join(publicDir, file));
-      const lastModified = data.date ? new Date(data.date as string) : stat.mtime;
+      const edited = data.updated ?? data.date;
+      const lastModified = edited ? new Date(edited as string) : stat.mtime;
       return { slug, lastModified };
     });
 

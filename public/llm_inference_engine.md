@@ -1,7 +1,16 @@
 ---
 title: Building an LLM Inference Engine from Scratch
-description: what it takes to actually serve model weights in production
+seoTitle: Building an LLM Inference Engine from Scratch (vLLM-level Throughput)
+description: "Building an LLM inference engine from scratch in PyTorch: 10 optimizations (KV cache, continuous batching, paged attention, CUDA graphs) take Qwen3-0.6B from 150 to 2,143 tok/s, ~98% of vLLM on an RTX 3060."
+subtitle: what it takes to actually serve model weights in production
 date: 2026-11-20
+updated: 2026-12-05
+image: /llm_inference_engine/og-card.png
+imageAlt: "Inference engine architecture diagram: scheduler with continuous batching and prefix caching, overlap scheduling, ragged batches, paged KV cache and a Qwen3-0.6B model; 150 to 2,143 tok/s, ~98% of vLLM"
+section: ML systems
+repo: https://github.com/GuyOnWifi/scheduler
+tags: [llm inference, inference engine, vllm, sglang, continuous batching, paged attention, paged kv cache, kv cache, prefix caching, chunked prefill, flash attention, flashinfer, cuda graphs, torch.compile, qwen3, pytorch]
+about: [LLM inference, KV cache, continuous batching, PagedAttention, prefix caching, chunked prefill, FlashAttention, CUDA graphs, vLLM, SGLang, Qwen3]
 keepCase: true
 glossary:
   TTFT: "time to first token: how long from a request arriving until its first output token comes back."
@@ -16,7 +25,7 @@ glossary:
 ---
 <img src="/llm_inference_engine/engine-map.webp" alt="Inference engine overview: scheduler, overlap scheduling, ragged batch, paged KV cache and the Qwen3 model, with each optimization in red" width="2400" height="1841" data-no-caption>
 
-**TL;DR:** Running an LLM is a simple loop. Serving it up to many users, making it fast, and fully utilizing the GPU is a systems problem. Through 10 optimizations, I'll show how to build an inference engine to serve up Qwen3-0.6B, getting close to the open-source engines behind most inference APIs (vLLM & SGLang).
+**TL;DR:** Running an LLM is a simple loop. Serving it up to many users, making it fast, and fully utilizing the GPU is a systems problem. Through 10 optimizations, I'll show how to build an inference engine from scratch in PyTorch to serve up Qwen3-0.6B, getting close to the open-source engines behind most inference APIs (vLLM & SGLang). On an RTX 3060, max throughput goes from 150 to 2,143 tok/s (~14x) and TTFT p50 from 2,241 to 24 ms, which is ~98% of vLLM's throughput (2,176 tok/s). Code: [GuyOnWifi/scheduler](https://github.com/GuyOnWifi/scheduler).
 
 There's a surprising amount of machinery behind every request you send to an inference API. Each request is added to a waiting queue amongst thousands of other requests. It has to be sliced and batched to run on GPU. The computation needs to compete with hundreds of other requests for very constrained GPU memory. And all this needs to be handled fast enough so you don't perceive a huge delay in your chats.  
 
@@ -66,7 +75,21 @@ We always do a warmup before benchmarking, for all of the JIT code to compile, k
 
 Each serve run sends 100 requests with random-token prompts: 512 input / 128 output tokens, with each length drawn uniformly within ±80%. Generation stops at EOS like a real server would, so outputs average ~90 tokens. Every number is from a single run, except SGLang's max TPS (mean of 3). vLLM 0.34.0 and SGLang 0.5.23 run with their defaults in bf16 (prefix caching off for the main table, on for the shared-prefix one), with SGLang capturing decode CUDA graphs up to batch 128. Our engine is benchmarked in-process while vLLM and SGLang go through their HTTP servers, which gives us a small edge on every latency number.[^12]
 
-Full results tables are in the [appendix](#appendix-full-results).
+Here's how each optimization moved the main numbers (serve benchmark at 1.8 req/s, p50; max TPS at full load). Full results tables are in the [appendix](#appendix-full-results).
+
+| optimization | TTFT p50 (ms) | TPOT p50 (ms) | max TPS (tok/s) |
+| --- | --- | --- | --- |
+| kv cache | 2241 | 18.1 | 150 |
+| continuous batching | 57.2 | 17.9 | 224 |
+| chunked prefill | 75.1 | 18.1 | 222 |
+| flash attention + ragged | 42.1 | 10.6 | 577 |
+| paged kv cache | 41.0 | 9.6 | 1315 |
+| prefix caching | 41.4 | 9.6 | 1296 |
+| cuda graphs | 40.4 | 6.7 | 1380 |
+| overlap scheduling | 39.1 | 6.1 | 1451 |
+| torch.compile + tuning | 24.1 | 4.7 | 2143 |
+| vLLM | 24.9 | 4.2 | 2176 |
+| SGLang | 24.3 | 4.0 | 2187 |
 
 All code is on [GitHub](https://github.com/GuyOnWifi/scheduler)
 ## Summary of Qwen
@@ -109,6 +132,8 @@ class Engine(Protocol):
 
 ## Static Batching 
 
+Static batching runs several requests through the model together, so each read of the weights from memory serves the whole batch instead of one sequence. It's the baseline every other optimization builds on.
+
 Generating tokens is memory-bound. The GPU has to stream the entire model's weights from memory for every decode step, which only generates one token per sequence. For example, Qwen3-0.6B takes roughly 1.2 GB (bf16) in model weights. Assuming a memory bandwidth of 360 GB/s (on my 3060)[^13], 
 
 $$
@@ -128,6 +153,8 @@ So the first strategy in our serving engine is to:
 Code: [rung-01-naive](https://github.com/GuyOnWifi/scheduler/tree/rung-01-naive) ([diff vs previous](https://github.com/GuyOnWifi/scheduler/compare/rung-00-qwen...rung-01-naive))
 
 ## KV Caching 
+
+KV caching stores the attention keys and values of tokens already processed, so each decode step only computes the new token instead of re-running the whole sequence. It cut each decode step from 83.6 ms to 11.2 ms (7.5x).
 
 Attention involves 3 vectors calculated from each embedding: key, query, value. Each one is calculated using a matmul, and is dependent on the output of the previous layer. This makes recomputing an entire sequence particularly expensive.
 
@@ -189,6 +216,8 @@ This decreases each decode step from 83.6ms -> 11.2ms (7.5x!)
 Code: [rung-02-kv-cache](https://github.com/GuyOnWifi/scheduler/tree/rung-02-kv-cache) ([diff vs previous](https://github.com/GuyOnWifi/scheduler/compare/rung-01-naive...rung-02-kv-cache))
 
 ## Continuous Batching
+
+Continuous batching admits new requests and retires finished ones at every step, instead of waiting for the whole batch to finish. It cut TTFT p50 from 2,241 to 57 ms (39x) and raised max throughput from 150 to 224 tok/s.
 
 ![Static versus continuous batching, slot by slot](/llm_inference_engine/scheduler-04.webp)
 
@@ -259,6 +288,8 @@ Code: [rung-03-continuous](https://github.com/GuyOnWifi/scheduler/tree/rung-03-c
 
 ## Chunked Prefill
 
+Chunked prefill splits long prompts into fixed-size chunks that share each step with ongoing decodes, so one big prompt can't stall everyone else. It brought ITL p99 from 75.9 to 65.7 ms, at the cost of TTFT p50 rising from 57 to 75 ms.
+
 Currently, on admission, we prefill the entire prompt, so our batching strategy looks a little more like this: 
 
 ![Unchunked prefill stalls every decoding sequence](/llm_inference_engine/scheduler-05.webp)
@@ -297,13 +328,15 @@ Code: [rung-04-chunked](https://github.com/GuyOnWifi/scheduler/tree/rung-04-chun
 
 ## Flash Attention 
 
+FlashAttention computes attention in on-chip tiles without ever writing the $n \times n$ score matrix to memory, and ragged (CSR) batches drop the padding. Together they cut TPOT p50 from 18.1 to 10.6 ms, TTFT p99 from 191 to 72.6 ms, and raised max throughput from 222 to 577 tok/s.
+
 Currently, our attention is materializing an $n \times n$ matrix. This is bad for 2 reasons:
 1) Moving that huge matrix in and out of HBM/VRAM is slow, which is necessary when the GPU needs to perform ops like softmax
 2) Uses O(n^2) space, which means that running our model will need a lot of free space so that it won't OOM during inference, decreasing our KV cache size
 
 ![Every query scores against every key](/llm_inference_engine/scheduler-06.webp)
 
-We'll use fast attention kernels like **[FlashAttention](https://arxiv.org/abs/2205.14135)**. The core optimization behind FlashAttention is tiling Q, K and V through on-chip SRAM in one fused kernel, so the $n \times n$ matrix never gets written to HBM/VRAM. What makes that possible is online softmax (running softmax). If we're able to somehow make an "accumulator" for each row of softmax, we can decrease our memory from O(n^2) to O(n) (one accumulator per row) by calculating an element, updating the accumulator and then discarding it.
+We'll use fast attention kernels like **[FlashAttention](https://arxiv.org/abs/2205.14135)**. (If tiling through shared memory is new to you, I walk through it step by step in my [CUDA matmul post](/blog/gpu_matmul).) The core optimization behind FlashAttention is tiling Q, K and V through on-chip SRAM in one fused kernel, so the $n \times n$ matrix never gets written to HBM/VRAM. What makes that possible is online softmax (running softmax). If we're able to somehow make an "accumulator" for each row of softmax, we can decrease our memory from O(n^2) to O(n) (one accumulator per row) by calculating an element, updating the accumulator and then discarding it.
 
 The hard part is how do we do online softmax. For numerically stable softmax, we need to subtract the maximum value (to prevent overflows)
 $$
@@ -389,6 +422,8 @@ Thanks to the optimizations with ragged tensors + more optimized kernels, it als
 Code: [rung-05-flash-attn](https://github.com/GuyOnWifi/scheduler/tree/rung-05-flash-attn) ([diff vs previous](https://github.com/GuyOnWifi/scheduler/compare/rung-04-chunked...rung-05-flash-attn))
 
 ## Paged KV Cache
+
+A paged KV cache (the idea behind vLLM's PagedAttention) stores each request's keys and values in small fixed-size pages allocated on demand, instead of reserving one max-length slab per request, so many more requests fit in GPU memory. Max throughput went from 577 to 1,315 tok/s.
 
 Our current KV Cache allocates the maximum size for a fixed seq length, which is correct, but inefficient, since most requests will not be at maximum context length. 
 
@@ -499,6 +534,8 @@ Now our engine handles more concurrent requests with the same amount of memory. 
 Code: [rung-06-paged](https://github.com/GuyOnWifi/scheduler/tree/rung-06-paged) ([diff vs previous](https://github.com/GuyOnWifi/scheduler/compare/rung-05-flash-attn...rung-06-paged))
 
 ## Prefix Caching
+
+Prefix caching reuses the KV cache of prompt prefixes that requests share, like system prompts or earlier turns of a chat, so those tokens are never prefilled twice. On a shared-prefix workload it cut TTFT p50 from 47 to 17.8 ms.
 
 A token's KV only depends on the tokens before it, so prompts that share a prefix have the same KV for that prefix. So we can use this to find common prefixes between our requests, and share the KV cache between them. 
 
@@ -618,9 +655,11 @@ Code: [rung-07-prefix](https://github.com/GuyOnWifi/scheduler/tree/rung-07-prefi
 
 ## CUDA Graphs 
 
+CUDA graphs record a decode step's kernel launches once and replay them as a single launch, removing the CPU overhead that left the GPU idle between kernels. TPOT p50 dropped from 9.6 to 6.7 ms (-30%).
+
 ![Eager launches versus one CUDA graph](/llm_inference_engine/scheduler-11.webp)
 
-Right now, we're executing in **eager** mode, meaning our PyTorch code is going step by step, queuing kernels. The problem is that the time it takes to prepare + launch the kernel is longer than it takes for the GPU to run the kernel! So we are **overhead bound**, and our GPU is sitting idle waiting for the next instruction.
+Right now, we're executing in **eager** mode, meaning our PyTorch code is going step by step, queuing kernels. The problem is that the time it takes to prepare + launch the kernel is longer than it takes for the GPU to run the kernel! So we are **overhead bound**, and our GPU is sitting idle waiting for the next instruction. (Each of these kernels is tiny; compare it to the single big matmul kernel in my [CUDA matmul post](/blog/gpu_matmul), which keeps the GPU busy for milliseconds.)
 
 CUDA Graphs solves that. You can record a series of kernel launches, and then instantly replay with no additional CPU work. The only constraint is that everything has to be the same: the same GPU buffers, same buffer sizes, same kernels, etc. These restrictions only make it feasible for decode, where the input shapes are consistent (1 token per request). 
 
@@ -702,6 +741,8 @@ Code: [rung-08-graphs](https://github.com/GuyOnWifi/scheduler/tree/rung-08-graph
 
 ## Overlap Scheduling
 
+Overlap scheduling has the CPU prepare step n+1 while the GPU is still running step n. At 1.8 req/s it barely helped, but under load (8 req/s, shared prefix) it cut ITL p99 from 16.2 to 12.3 ms, at some cost to TTFT.
+
 ![Overlap: CPU runs one step ahead](/llm_inference_engine/scheduler-12.webp)
 
 Currently, our code runs a forward pass, waits for the GPU to finish, appends the tokens, and repeats. But we waste time by waiting for the GPU. During this time, we can do CPU computation (attention kernel planning, shuffling buffers, etc) and queue up the $n + 1$'th step. 
@@ -776,6 +817,8 @@ Code: [rung-09-overlap](https://github.com/GuyOnWifi/scheduler/tree/rung-09-over
 
 ## torch.compile 
 
+torch.compile fuses chains of PyTorch ops into fewer kernels, so data makes fewer round trips to GPU memory. With some parameter tuning, it took TPOT p50 from 6.1 to 4.7 ms and max throughput from 1,451 to 2,143 tok/s, about 98% of vLLM.
+
 PyTorch eager mode runs separate kernels for each operation, reading & writing to HBM many times. `torch.compile()` takes it and **fuses** the kernels together[^9], to make only one trip.
 
 ![Fusion: fewer round trips to memory](/llm_inference_engine/scheduler-15.webp)
@@ -819,6 +862,23 @@ Big TPOT gains came mainly from kernel/engine work, whereas TTFT and ITL were us
 Implementing all of the rungs was very fun. The concepts were simple, but deciding how the server should behave under load is the hard part. It's extremely easy to come up with policies that have great average latencies / throughputs, but *terrible* tails due to starvation. 
 
 I really enjoyed writing this, and I hope you learnt something from this too :)
+
+## FAQ
+
+### What is continuous batching?
+Continuous batching (also called in-flight batching) is a scheduling technique where an inference server adds new requests to the running batch and removes finished ones at every decode step, rather than waiting for the whole batch to complete. Short requests no longer wait on long ones, which in this engine cut TTFT p50 from 2,241 to 57 ms. See [Continuous Batching](#continuous-batching).
+
+### What is a paged KV cache, and how is it different from a regular KV cache?
+A regular KV cache reserves one contiguous block per request sized for the maximum context length, so most of it sits unused. A paged KV cache (vLLM's PagedAttention) splits the cache into small fixed-size pages and gives each request pages only as it grows, with a page table mapping tokens to pages. Less wasted memory means more concurrent requests: here max throughput went from 577 to 1,315 tok/s. See [Paged KV Cache](#paged-kv-cache).
+
+### How does vLLM achieve high throughput?
+vLLM combines continuous batching, a paged KV cache (PagedAttention), prefix caching, chunked prefill, fused attention kernels and CUDA graphs. Each removes a different bottleneck: idle batch slots, wasted KV memory, repeated prefill work, prefill stalls, slow attention, and CPU launch overhead. Implementing the same techniques from scratch got this engine to ~98% of vLLM's throughput on an RTX 3060.
+
+### What does a minimal LLM inference engine need?
+A model forward pass, a KV cache, and a scheduler that keeps a waiting queue and a running batch, admits requests when there's memory, and streams tokens back. From there the biggest wins came from continuous batching (latency), FlashAttention with ragged batches and a paged KV cache (throughput), and CUDA graphs plus torch.compile (per-token speed).
+
+### How close can a from-scratch inference engine get to vLLM?
+Very close on a single GPU with a small model. This engine serves Qwen3-0.6B at 2,143 tok/s at max load versus vLLM's 2,176 (~98%), with a matching TTFT p50 (24.1 vs 24.9 ms). Per-token latency at low load is still 0.3-0.5 ms behind, but from 8 req/s up it's ahead of vLLM. See [Final Results](#final-results).
 
 ## Acknowledgements
 

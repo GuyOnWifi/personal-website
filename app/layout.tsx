@@ -137,6 +137,7 @@ export default function RootLayout({
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "Person",
+              "@id": `${SITE_URL}/#person`,
               name: "eason huang",
               url: SITE_URL,
               email: "easonh887@gmail.com",
@@ -144,6 +145,7 @@ export default function RootLayout({
               sameAs: [
                 "https://github.com/guyonwifi",
                 "https://linkedin.com/in/easonhuang-",
+                "https://x.com/guyonwifi",
               ],
             }),
           }}
