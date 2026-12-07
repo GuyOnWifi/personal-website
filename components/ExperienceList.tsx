@@ -28,7 +28,8 @@ export default function ExperienceList({ items, sectionTitle }: ExperienceListPr
             <section className="mb-6">
                 {sectionTitle && (
                     <h2 className="text-base font-bold flex items-center gap-2 mb-2">
-                        <span className="text-accent animate-pulse">❄</span> {sectionTitle}
+                        <span className="hero-moon text-accent animate-pulse">❄</span>
+                        <img src="/strawberry.svg" alt="" width={12} height={12} className="hero-sun" /> {sectionTitle}
                     </h2>
                 )}
 
