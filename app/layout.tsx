@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Dancing_Script } from "next/font/google";
 import "./globals.css";
-import { ThemeProvider } from "@/components/ThemeProvider";
-import AuroraLayer from "@/components/AuroraLayer";
 import Atmosphere from "@/components/Atmosphere";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
@@ -59,10 +57,6 @@ export const metadata: Metadata = {
     types: {
       "application/rss+xml": [
         { url: "/blog/feed.xml", title: "eason huang — blog" },
-        {
-          url: "https://notes.easonhuang.dev/index.xml",
-          title: "eason huang — notes",
-        },
       ],
     },
   },
@@ -102,15 +96,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning data-theme="moonlight" data-aurora="off">
+    <html lang="en" suppressHydrationWarning data-theme="moonlight">
       <head>
         <script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
+                // Saved choice, else the OS preference. Runs before first paint
+                // so there's no flash of the wrong theme.
                 try {
-                  const theme = localStorage.getItem('theme') || 'moonlight';
-                  document.documentElement.setAttribute('data-theme', theme);
+                  var t = null;
+                  try { t = localStorage.getItem('theme'); } catch (e) {}
+                  if (t !== 'sunlight' && t !== 'moonlight') {
+                    t = matchMedia('(prefers-color-scheme: light)').matches ? 'sunlight' : 'moonlight';
+                  }
+                  document.documentElement.setAttribute('data-theme', t);
                 } catch (e) {}
                 // Low-power hint for the background effects (see globals.css).
                 // deviceMemory is Chromium-only; elsewhere this stays off.
@@ -150,16 +150,13 @@ export default function RootLayout({
             }),
           }}
         />
-        <ThemeProvider>
-          <div className="sky" aria-hidden="true" />
-          <AuroraLayer />
-          <Atmosphere />
-          <div className="relative z-0 min-h-screen max-w-2xl mx-auto px-4 flex flex-col">
-            <Navigation />
-            <main className="flex-grow">{children}</main>
-            <Footer />
-          </div>
-        </ThemeProvider>
+        <div className="sky" aria-hidden="true" />
+        <Atmosphere />
+        <div className="relative z-0 min-h-screen max-w-2xl mx-auto px-4 flex flex-col">
+          <Navigation />
+          <main className="flex-grow">{children}</main>
+          <Footer />
+        </div>
         <Analytics />
         <SpeedInsights />
       </body>

@@ -34,7 +34,7 @@ export default function Home() {
       title: "President & Full-Stack Developer",
       company: "EurekaHacks",
       description:
-        "built application portal for Canada's largest high school hackathon serving 400+ applicants.",
+        "application portal for canada's largest high school hackathon (400+ applicants).",
       icon: "/eurekahacks-logo.webp",
       link: "https://eurekahacks.ca",
       type: "job" as const,
@@ -43,13 +43,37 @@ export default function Home() {
 
   const previousItems = [
     {
+      title: "Building an LLM Inference Engine",
+      company: "Writeup",
+      description:
+        "vllm-style engine: 14x throughput, ~98% of vllm on an rtx 3060 (120k views).",
+      icon: "/qwen.svg",
+      iconMono: true,
+      link: "/blog/llm_inference_engine",
+      type: "job" as const,
+    },
+    {
+      title: "beat OpenBLAS by 3%",
+      company: "Writeup",
+      icon: "/amd.svg",
+      iconMono: true,
+      link: "/blog/optimizing_matmul",
+      type: "job" as const,
+    },
+    {
+      title: "0 → 110% of cuBLAS on an RTX 3060",
+      company: "Writeup",
+      icon: "/nvidia.svg",
+      link: "/blog/gpu_matmul",
+      type: "job" as const,
+    },
+    {
       title: "won",
       company: "Hack the North",
       icon: "/htn.svg",
       iconMono: true,
       link: "https://x.com/GuyOnWifi/status/2102046930188587292",
-      description:
-        "bricked: ai agents to turn natural language into lego designs",
+      after: "with ai agents",
       type: "job" as const,
     },
     {
@@ -57,60 +81,22 @@ export default function Home() {
       company: "Schulich Leader",
       icon: "/schulich.svg",
       link: "https://schulichleaders.com/nominees/?sq=Eason+Huang#students",
-      description: "for computer engineering at uoft (declined)",
+      after: "for uoft (declined)",
       type: "job" as const,
     },
     {
       title: "Co-founder & Technical Lead",
       company: "Factful",
       description:
-        "developed LLM powered fact checking tool; scaled to 20k+ visits; declined $150k to continue high school; finalist a16z",
+        "llm fact-checker; 20k+ visits, a16z finalist, declined $150k to finish high school.",
       icon: "/factful.png",
       link: "https://factful.io",
-      type: "job" as const,
-    },
-    {
-      title: "Building an LLM Inference Engine",
-      company: "Writeup",
-      description:
-        "vllm-style engine serving qwen3: continuous batching, paged kv cache and prefix caching. 14x throughput (150 → 2143 tok/s), ~98% of vllm on an rtx 3060 (120k views).",
-      icon: "/qwen.svg",
-      iconMono: true,
-      link: "/blog/llm_inference_engine",
-      type: "job" as const,
-    },
-    {
-      title: "Optimizing Matmul",
-      company: "Writeup",
-      description:
-        "beat OpenBLAS by 3% on a Ryzen 9950X with AVX-512, cache tiling and multithreading.",
-      icon: "/amd.svg",
-      iconMono: true,
-      link: "/blog/optimizing_matmul",
-      type: "job" as const,
-    },
-    {
-      title: "CUDA SGEMM on an RTX 3060",
-      company: "Writeup",
-      description:
-        "0 → 110% of cuBLAS on a consumer card, and the ncu work it took.",
-      icon: "/nvidia.svg",
-      link: "/blog/gpu_matmul",
-      type: "job" as const,
-    },
-    {
-      title: "Built",
-      company: "Heartwood",
-      description:
-        "open-source android dashboard for health connect; 2,400+ downloads on f-droid and github.",
-      icon: "/heartwood.svg",
-      link: "https://github.com/GuyOnWifi/heartwood",
       type: "job" as const,
     },
   ];
 
   return (
-    <div className="py-2 pb-12">
+    <div className="py-2 pb-2">
       <h1 className="sr-only">eason huang, software engineer</h1>
       <Hero />
 

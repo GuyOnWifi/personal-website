@@ -529,7 +529,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                         video: ({ src, poster }: React.VideoHTMLAttributes<HTMLVideoElement>) => (
                             <BlogVideo src={typeof src === "string" ? src : undefined} poster={poster} />
                         ),
-                        a: ({ ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a className="text-accent hover:underline transition-colors break-words" {...props} />,
+                        a: ({ ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a className="text-accent-text hover:underline transition-colors break-words" {...props} />,
                     })}
                 >
                     {renderedContent}
@@ -537,7 +537,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             </article>
 
             <div className="mt-20 pt-12 border-t border-foreground/10 flex justify-between items-center">
-                <Link href="/blog" className="text-accent font-semibold hover:underline transition-colors">
+                <Link href="/blog" className="text-accent-text font-semibold hover:underline transition-colors">
                     ← view all posts
                 </Link>
                 <div className="flex items-center gap-4">

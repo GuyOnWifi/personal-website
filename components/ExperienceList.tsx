@@ -8,6 +8,8 @@ interface ExperienceItem {
     title: string;
     company: string;
     description?: React.ReactNode;
+    // text after the link on the same line ("won <htn> with ai agents")
+    after?: string;
     icon?: string;
     // single-colour logo: painted with the theme's foreground instead of its own fill
     iconMono?: boolean;
@@ -30,7 +32,7 @@ export default function ExperienceList({ items, sectionTitle }: ExperienceListPr
                     </h2>
                 )}
 
-                <div className="space-y-2 ml-2">
+                <div className="space-y-1.5 ml-2">
                     {items.map((item, index) => (
                         <m.div
                             key={index}
@@ -85,9 +87,10 @@ export default function ExperienceList({ items, sectionTitle }: ExperienceListPr
                                                     </a>
                                                 );
                                             })()}
+                                            {item.after && <span className="opacity-70">{item.after}</span>}
                                         </div>
                                         {item.description && (
-                                            <p className="opacity-60 mt-1 leading-relaxed text-[0.9rem] max-w-xl">
+                                            <p className="opacity-60 mt-0.5 leading-snug text-[0.9rem] max-w-xl">
                                                 {item.description}
                                             </p>
                                         )}

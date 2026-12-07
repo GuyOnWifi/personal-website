@@ -4,12 +4,6 @@ import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import type { Metadata } from "next";
 import matter from "gray-matter";
-import RecentNotes from "@/components/RecentNotes";
-
-// Serve the post list statically and regenerate hourly, instead of
-// re-rendering on every request. The notes feed fetch below carries its own
-// `revalidate`, so a stale or failed fetch self-heals within the hour.
-export const revalidate = 3600;
 
 export const metadata: Metadata = {
     title: "writing",
@@ -50,10 +44,6 @@ export default async function BlogListPage() {
                     <BookOpen className="text-accent" size={36} />
                     writing
                 </h1>
-                <div className="w-20 h-1 bg-accent mt-4 rounded-full"></div>
-                <p className="opacity-70 mt-6">
-                    reflections on software engineering, deep learning, and everything in between.
-                </p>
             </div>
 
             <div className="space-y-6">
@@ -94,10 +84,6 @@ export default async function BlogListPage() {
                         no blog posts found yet. check back soon!
                     </div>
                 )}
-            </div>
-
-            <div className="mt-16">
-                <RecentNotes />
             </div>
         </div>
     );

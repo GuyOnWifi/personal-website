@@ -16,9 +16,8 @@ import diff from "react-syntax-highlighter/dist/esm/languages/prism/diff";
 // Server component. Highlighting used to run in the browser: the Prism chunk
 // (~31 kB gzipped) loaded on every post, and hydration re-tokenised every
 // block on the main thread. Now the server emits class-named tokens once, and
-// the two themes become plain CSS keyed off <html data-theme>, which
-// ThemeProvider already keeps on the nearest anchor (same as `theme` from
-// useTheme), so the code colours still follow the sky.
+// the two themes become plain CSS keyed off <html data-theme>, so the code
+// colours follow the theme toggle.
 
 // Map the fence tags used in posts onto the registered grammars. Tags with no
 // grammar (`txt`, `text`) or an unknown one fall through to plain text, which
@@ -41,7 +40,7 @@ SyntaxHighlighter.registerLanguage("diff", diff);
 
 type Sheet = Record<string, React.CSSProperties>;
 
-const DARK_THEMES = ':is([data-theme="moonlight"], [data-theme="starlight"], [data-theme="twilight"])';
+const DARK_THEMES = '[data-theme="moonlight"]';
 
 // camelCase -> kebab-case; `MozTabSize` -> `-moz-tab-size`, `msHyphens` -> `-ms-hyphens`
 const kebab = (prop: string) =>

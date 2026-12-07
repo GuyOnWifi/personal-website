@@ -863,26 +863,9 @@ Implementing all of the rungs was very fun. The concepts were simple, but decidi
 
 I really enjoyed writing this, and I hope you learnt something from this too :)
 
-## FAQ
-
-### What is continuous batching?
-Continuous batching (also called in-flight batching) is a scheduling technique where an inference server adds new requests to the running batch and removes finished ones at every decode step, rather than waiting for the whole batch to complete. Short requests no longer wait on long ones, which in this engine cut TTFT p50 from 2,241 to 57 ms. See [Continuous Batching](#continuous-batching).
-
-### What is a paged KV cache, and how is it different from a regular KV cache?
-A regular KV cache reserves one contiguous block per request sized for the maximum context length, so most of it sits unused. A paged KV cache (vLLM's PagedAttention) splits the cache into small fixed-size pages and gives each request pages only as it grows, with a page table mapping tokens to pages. Less wasted memory means more concurrent requests: here max throughput went from 577 to 1,315 tok/s. See [Paged KV Cache](#paged-kv-cache).
-
-### How does vLLM achieve high throughput?
-vLLM combines continuous batching, a paged KV cache (PagedAttention), prefix caching, chunked prefill, fused attention kernels and CUDA graphs. Each removes a different bottleneck: idle batch slots, wasted KV memory, repeated prefill work, prefill stalls, slow attention, and CPU launch overhead. Implementing the same techniques from scratch got this engine to ~98% of vLLM's throughput on an RTX 3060.
-
-### What does a minimal LLM inference engine need?
-A model forward pass, a KV cache, and a scheduler that keeps a waiting queue and a running batch, admits requests when there's memory, and streams tokens back. From there the biggest wins came from continuous batching (latency), FlashAttention with ragged batches and a paged KV cache (throughput), and CUDA graphs plus torch.compile (per-token speed).
-
-### How close can a from-scratch inference engine get to vLLM?
-Very close on a single GPU with a small model. This engine serves Qwen3-0.6B at 2,143 tok/s at max load versus vLLM's 2,176 (~98%), with a matching TTFT p50 (24.1 vs 24.9 ms). Per-token latency at low load is still 0.3-0.5 ms behind, but from 8 req/s up it's ahead of vLLM. See [Final Results](#final-results).
-
 ## Acknowledgements
 
-Thanks to Ian and Daniel for reading over a draft of this post.
+Thanks to [Ian](https://x.com/IKorovinsky) and Daniel for reading over a draft of this post.
 
 ## Resources
 - [Karpathy's GPT Video](https://www.youtube.com/watch?v=kCc8FmEb1nY) - go to when implementing transformers
@@ -947,7 +930,7 @@ Thanks to Ian and Daniel for reading over a draft of this post.
 
 [^2]: This takes inspiration from virtual memory in operating systems: a table maps each request's logical KV positions to blocks, the same way a page table maps virtual pages to physical memory ([Kwon et al., 2023](https://arxiv.org/abs/2309.06180)).
 
-[^4]: vLLM has a couple ways around this. It can record piecewise graphs for all the ops (since they operate per-token) except attention, which runs eagerly in between. It can also record a full graph, attention included, depending on the attention backend (like FlashAttention3). SGLang avoids this problem since their scheduler doesn't mix prefill/decode, but that can be changed with `--enable-mixed-chunk` (thanks to Reese for pointing this out!)
+[^4]: vLLM has a couple ways around this. It can record piecewise graphs for all the ops (since they operate per-token) except attention, which runs eagerly in between. It can also record a full graph, attention included, depending on the attention backend (like FlashAttention3). SGLang avoids this problem since their scheduler doesn't mix prefill/decode, but that can be changed with `--enable-mixed-chunk` (thanks to [Reese](https://x.com/_reesechong) for pointing this out!)
 
 [^5]: SGLang instead stores cached prefixes in a [radix tree](https://en.wikipedia.org/wiki/Radix_tree) (RadixAttention, [Zheng et al., 2023](https://arxiv.org/abs/2312.07104)). This allows token-level rather than block-level prefix matching, and scheduling policies that use the tree's structure.
 

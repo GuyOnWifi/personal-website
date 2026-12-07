@@ -8,7 +8,6 @@ const navItems = [
     { name: "about", href: "/" },
     // { name: "projects", href: "/" },
     { name: "blogs", href: "/blog" },
-    { name: "notes", href: "https://notes.easonhuang.dev", external: true },
 ];
 
 export default function Navigation() {
@@ -21,27 +20,15 @@ export default function Navigation() {
             {/* phones: name + toggle on top, links on their own row below */}
             <div className="contents sm:flex sm:items-center sm:gap-6">
                 <div className="order-last flex w-full gap-6 sm:order-none sm:w-auto">
-                    {navItems.map((item) =>
-                        item.external ? (
-                            <a
-                                key={item.href}
-                                href={item.href}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="hover:text-accent transition-colors border-b border-transparent hover:border-accent"
-                            >
-                                {item.name}
-                            </a>
-                        ) : (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                className="hover:text-accent transition-colors border-b border-transparent hover:border-accent"
-                            >
-                                {item.name}
-                            </Link>
-                        )
-                    )}
+                    {navItems.map((item) => (
+                        <Link
+                            key={item.href}
+                            href={item.href}
+                            className="hover:text-accent transition-colors border-b border-transparent hover:border-accent"
+                        >
+                            {item.name}
+                        </Link>
+                    ))}
                 </div>
                 <ThemeToggle />
             </div>
