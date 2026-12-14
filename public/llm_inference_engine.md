@@ -6,6 +6,7 @@ subtitle: what it takes to actually serve model weights in production
 date: 2026-11-20
 updated: 2026-12-05
 image: /llm_inference_engine/og-card.png
+cover: /llm_inference_engine/engine-hero.webp
 imageAlt: "Inference engine architecture diagram: scheduler with continuous batching and prefix caching, overlap scheduling, ragged batches, paged KV cache and a Qwen3-0.6B model; 150 to 2,143 tok/s, ~98% of vLLM"
 section: ML systems
 repo: https://github.com/GuyOnWifi/scheduler

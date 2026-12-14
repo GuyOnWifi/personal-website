@@ -2,10 +2,12 @@
 
 import React from "react";
 import { FileText, Mail } from "lucide-react";
+import CopyEmail from "./CopyEmail";
 
 export default function Footer() {
+  // (the notebook signs off on the pad itself: notebook.module.css hides this beside it)
   return (
-    <footer className="max-w-2xl mx-auto w-full px-4 py-8 border-t border-foreground/10 mt-4">
+    <footer data-site-chrome="" className="max-w-2xl mx-auto w-full px-4 py-8 border-t border-foreground/10 mt-4">
       <div className="flex flex-col md:flex-row items-center justify-between gap-6 uppercase tracking-widest text-xs">
         <div className="hidden md:block font-signature text-lg opacity-80 select-none normal-case tracking-normal">
           a guy on wifi
@@ -43,12 +45,9 @@ export default function Footer() {
               <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
             </svg>
           </a>
-          <a
-            href="mailto:easonh887@gmail.com"
-            className="hover:text-accent transition-all hover:scale-110"
-          >
+          <CopyEmail className="hover:text-accent transition-all hover:scale-110">
             <Mail size={16} />
-          </a>
+          </CopyEmail>
           <a
             href="https://linkedin.com/in/easonhuang-"
             target="_blank"

@@ -3,10 +3,10 @@ import path from "path";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkMath from "remark-math";
 import remarkGfm from "remark-gfm";
-import rehypeKatex from "rehype-katex";
 import rehypeRaw from "rehype-raw";
 import rehypeSidenotes from "@/lib/rehypeSidenotes";
 import rehypeGlossary from "@/lib/rehypeGlossary";
+import rehypeKatexHtml from "@/lib/rehypeKatexHtml";
 import GlossaryTerm from "@/components/GlossaryTerm";
 import "katex/dist/katex.min.css";
 import CodeBlock from "@/components/CodeBlock";
@@ -44,7 +44,16 @@ function loadImageSizes(): Record<string, { w: number; h: number }> {
         return {};
     }
 }
-const imageSizes = loadImageSizes();
+// Remote images can't be measured from disk; without a size each one lands
+// as a 0-height box and shoves the text below it down when it loads (CLS).
+const REMOTE_IMAGE_SIZES: Record<string, { w: number; h: number }> = {
+    "https://miro.medium.com/v2/resize:fit:1400/format:webp/1*5tcTMuWpJrURY67jXgy4zQ.png": { w: 800, h: 504 },
+    "https://miro.medium.com/v2/resize:fit:1400/format:webp/1*DpRBfxPbGljCO9tyU-mA0g.gif": { w: 1400, h: 900 },
+    "https://miro.medium.com/v2/resize:fit:1400/format:webp/1*iW-dRtufDPZUv5hH-Ylc_Q.png": { w: 920, h: 307 },
+    "https://miro.medium.com/v2/resize:fit:1400/format:webp/1*EKOxTJRkrF_mW6xbFNbCzg.png": { w: 1235, h: 479 },
+    "https://miro.medium.com/v2/resize:fit:1040/format:webp/1*D4pPxzcG_qAx2hVYa_HT8w.png": { w: 520, h: 192 },
+};
+const imageSizes = { ...REMOTE_IMAGE_SIZES, ...loadImageSizes() };
 
 /**
  * react-markdown hands every component override its hast `node`. The overrides
@@ -393,7 +402,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 }} />
                 <ReactMarkdown
                     remarkPlugins={[remarkGfm, remarkMath]}
-                    rehypePlugins={[rehypeRaw, rehypeSidenotes, [rehypeGlossary, { terms: meta.glossary }], rehypeKatex]}
+                    rehypePlugins={[rehypeRaw, rehypeSidenotes, [rehypeGlossary, { terms: meta.glossary }], rehypeKatexHtml]}
                     components={withoutNode({
                         h1: ({ ...props }) => <h1 className="text-3xl font-bold text-foreground mt-12 mb-6" {...props} />,
                         h2: ({ ...props }) => <h2 id={headingId(props.children)} className="text-2xl font-bold text-foreground mt-10 mb-4 scroll-mt-8" {...props} />,
@@ -515,17 +524,28 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                         },
                         // Chart icon in a table header: <span data-chart="src" data-alt="title"></span>
                         // Glossary term (added by rehypeGlossary): <span data-term data-def="...">
+                        // KaTeX output arrives as one string per formula (lib/rehypeKatexHtml.ts)
                         span: ({ ...props }: React.HTMLAttributes<HTMLSpanElement> & {
                             "data-chart"?: string;
                             "data-alt"?: string;
                             "data-def"?: string;
+                            "data-katex-html"?: string;
                         }) => {
+                            const math = props["data-katex-html"];
+                            if (math !== undefined) {
+                                return <span className={props.className} dangerouslySetInnerHTML={{ __html: math }} />;
+                            }
                             const chart = props["data-chart"];
                             if (chart) return <ChartPeek src={chart} alt={props["data-alt"]} />;
                             const def = props["data-def"];
                             if (def) return <GlossaryTerm def={def}>{props.children}</GlossaryTerm>;
                             return <span {...props} />;
                         },
+                        // embeds (the codesandbox demo) load when they get near
+                        // the viewport, not with the page
+                        iframe: ({ ...props }: React.IframeHTMLAttributes<HTMLIFrameElement>) => (
+                            <iframe loading="lazy" {...props} />
+                        ),
                         video: ({ src, poster }: React.VideoHTMLAttributes<HTMLVideoElement>) => (
                             <BlogVideo src={typeof src === "string" ? src : undefined} poster={poster} />
                         ),

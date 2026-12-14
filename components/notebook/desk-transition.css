@@ -1,0 +1,98 @@
+/* Going between the notebook and the corkboard (lib/deskTransition.ts):
+   the pad slides down off the desk while the board drops in from above and
+   settles, or the board lifts away and the pad slides back up. The index tabs
+   are captured on their own so they glide between the two spots instead of
+   leaving with the page. The pad and the board carry data-desk-piece. */
+
+[data-desk-piece="pad"] {
+  view-transition-name: desk-pad;
+}
+[data-desk-piece="board"] {
+  view-transition-name: desk-board;
+}
+html[data-desk] [data-desk-tabs] {
+  view-transition-name: desk-tabs;
+}
+
+::view-transition-group(desk-tabs) {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+
+/* leaving */
+html[data-desk="to-blogs"]::view-transition-old(desk-pad) {
+  animation: desk-off-down 420ms cubic-bezier(0.5, 0, 0.9, 0.5) both;
+}
+html[data-desk="to-about"]::view-transition-old(desk-board) {
+  animation: desk-off-up 420ms cubic-bezier(0.5, 0, 0.9, 0.5) both;
+}
+
+/* the pad stays on top while it leaves, so it's seen going */
+html[data-desk="to-blogs"]::view-transition-group(desk-pad) {
+  z-index: 2;
+}
+
+/* arriving */
+html[data-desk="to-blogs"]::view-transition-new(desk-board) {
+  animation: desk-on-from-up 600ms 90ms cubic-bezier(0.2, 0.9, 0.3, 1.12) both;
+}
+html[data-desk="to-about"]::view-transition-new(desk-pad) {
+  animation: desk-on-from-down 600ms 90ms cubic-bezier(0.2, 0.9, 0.3, 1.12) both;
+}
+
+/* the desk is the same on both pages: swap it outright instead of blending
+   two full-screen snapshots every frame */
+html[data-desk]::view-transition-old(root) {
+  display: none;
+}
+html[data-desk]::view-transition-new(root) {
+  animation: none;
+}
+
+@keyframes desk-off-down {
+  65% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(75vh) rotate(5deg);
+    opacity: 0;
+  }
+}
+@keyframes desk-off-up {
+  65% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-75vh) rotate(-4deg);
+    opacity: 0;
+  }
+}
+@keyframes desk-on-from-up {
+  from {
+    transform: translateY(-70vh) rotate(-4deg);
+  }
+}
+@keyframes desk-on-from-down {
+  from {
+    transform: translateY(70vh) rotate(4deg);
+  }
+}
+
+/* reduced motion: a plain crossfade */
+@keyframes desk-fade-out {
+  to { opacity: 0; }
+}
+@keyframes desk-fade-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-desk]::view-transition-group(*) {
+    animation-duration: 0s;
+  }
+  html[data-desk]::view-transition-old(*) {
+    animation: desk-fade-out 200ms both;
+  }
+  html[data-desk]::view-transition-new(*) {
+    animation: desk-fade-in 200ms both;
+  }
+}

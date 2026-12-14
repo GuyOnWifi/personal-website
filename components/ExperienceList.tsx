@@ -1,8 +1,8 @@
 "use client";
 
-import { m, LazyMotion, domAnimation } from "framer-motion";
 import Image from "next/image";
 import React from "react";
+import { announceHover } from "./effects/Backdrop";
 
 interface ExperienceItem {
     title: string;
@@ -24,8 +24,7 @@ interface ExperienceListProps {
 
 export default function ExperienceList({ items, sectionTitle }: ExperienceListProps) {
     return (
-        <LazyMotion features={domAnimation}>
-            <section className="mb-6">
+        <section className="mb-6">
                 {sectionTitle && (
                     <h2 className="text-base font-bold flex items-center gap-2 mb-2">
                         <span className="hero-moon text-accent animate-pulse">❄</span>
@@ -35,16 +34,24 @@ export default function ExperienceList({ items, sectionTitle }: ExperienceListPr
 
                 <div className="space-y-1.5 ml-2">
                     {items.map((item, index) => (
-                        <m.div
+                        <div
                             key={index}
-                            // `animate`, not `whileInView`. This list is above the
-                            // fold, and gating it on an IntersectionObserver meant
-                            // the server-rendered opacity:0 could survive whenever
-                            // the observer didn't fire, leaving the text invisible.
-                            initial={{ opacity: 0, x: -10 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: index * 0.1 }}
-                            className="group"
+                            // Staggered slide-in, as a CSS animation (.xp-in in
+                            // globals.css): it starts with the first paint, needs
+                            // no JS (it used to wait for framer-motion to hydrate)
+                            // and only touches opacity/transform.
+                            className="group xp-in"
+                            style={{ animationDelay: `${index * 0.1}s` }}
+                            {...(item.link
+                                ? {
+                                      onPointerEnter: () =>
+                                          announceHover({ link: item.link!, icon: item.icon, mono: item.iconMono }),
+                                      onPointerLeave: () => announceHover(null),
+                                      onFocus: () =>
+                                          announceHover({ link: item.link!, icon: item.icon, mono: item.iconMono }),
+                                      onBlur: () => announceHover(null),
+                                  }
+                                : {})}
                         >
                             {item.type === "header" ? (
                                 <div className="italic text-base opacity-80 mb-2">
@@ -56,38 +63,41 @@ export default function ExperienceList({ items, sectionTitle }: ExperienceListPr
                                     <div className="flex flex-col">
                                         <div className="flex items-center gap-2 flex-wrap">
                                             <span className="opacity-70">{item.title}</span>
-                                            {item.icon && item.iconMono ? (
-                                                <span
-                                                    role="img"
-                                                    aria-label={`${item.company || item.title} logo`}
-                                                    className="w-5 h-5 bg-foreground"
-                                                    style={{
-                                                        mask: `url(${item.icon}) center / contain no-repeat`,
-                                                        WebkitMask: `url(${item.icon}) center / contain no-repeat`,
-                                                    }}
-                                                />
-                                            ) : item.icon && (
-                                                <Image
-                                                    src={item.icon}
-                                                    alt={`${item.company || item.title} logo`}
-                                                    width={20}
-                                                    height={20}
-                                                    className="w-5 h-5 object-contain"
-                                                    unoptimized={item.icon.endsWith(".svg")}
-                                                />
-                                            )}
-                                            {item.company && (() => {
-                                                const isInternal = item.link?.startsWith("/");
-                                                return (
-                                                    <a
-                                                        href={item.link || "#"}
-                                                        {...(isInternal ? {} : { target: "_blank", rel: "noopener noreferrer" })}
-                                                        className="font-semibold underline decoration-foreground/20 decoration-1 underline-offset-4 hover:decoration-accent transition-all cursor-pointer"
-                                                    >
-                                                        {item.company}
-                                                    </a>
-                                                );
-                                            })()}
+                                            {/* logo and link wrap as one: never split across lines */}
+                                            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                                                {item.icon && item.iconMono ? (
+                                                    <span
+                                                        role="img"
+                                                        aria-label={`${item.company || item.title} logo`}
+                                                        className="w-5 h-5 bg-foreground"
+                                                        style={{
+                                                            mask: `url(${item.icon}) center / contain no-repeat`,
+                                                            WebkitMask: `url(${item.icon}) center / contain no-repeat`,
+                                                        }}
+                                                    />
+                                                ) : item.icon && (
+                                                    <Image
+                                                        src={item.icon}
+                                                        alt={`${item.company || item.title} logo`}
+                                                        width={20}
+                                                        height={20}
+                                                        className="w-5 h-5 object-contain"
+                                                        unoptimized={item.icon.endsWith(".svg")}
+                                                    />
+                                                )}
+                                                {item.company && (() => {
+                                                    const isInternal = item.link?.startsWith("/");
+                                                    return (
+                                                        <a
+                                                            href={item.link || "#"}
+                                                            {...(isInternal ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+                                                            className="fx-link relative font-semibold underline decoration-foreground/20 decoration-1 underline-offset-4 hover:decoration-accent transition-all cursor-pointer"
+                                                        >
+                                                            {item.company}
+                                                        </a>
+                                                    );
+                                                })()}
+                                            </span>
                                             {item.after && <span className="opacity-70">{item.after}</span>}
                                         </div>
                                         {item.description && (
@@ -98,10 +108,9 @@ export default function ExperienceList({ items, sectionTitle }: ExperienceListPr
                                     </div>
                                 </div>
                             )}
-                        </m.div>
+                        </div>
                     ))}
                 </div>
-            </section>
-        </LazyMotion>
+        </section>
     );
 }

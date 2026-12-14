@@ -45,8 +45,20 @@ export default function Home() {
     {
       title: "Building an LLM Inference Engine",
       company: "Writeup",
-      description:
-        "vllm-style engine: 14x throughput, ~98% of vllm on an rtx 3060 (120k views).",
+      description: (
+        <>
+          vllm-style engine: 14x throughput, ~98% of vllm on an rtx 3060 (
+          <a
+            href="https://x.com/GuyOnWifi/status/2127794447152795796"
+            target="_blank"
+            rel="noreferrer"
+            className="underline decoration-foreground/30 underline-offset-2 hover:text-accent hover:decoration-accent transition-colors"
+          >
+            250k views
+          </a>
+          ).
+        </>
+      ),
       icon: "/qwen.svg",
       iconMono: true,
       link: "/blog/llm_inference_engine",

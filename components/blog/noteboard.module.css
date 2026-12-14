@@ -1,0 +1,190 @@
+/* the writing index: a wall of sticky notes, one per post */
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.6rem 2rem;
+  margin: 0;
+  padding: 0.5rem 0.4rem 0;
+  list-style: none;
+}
+@media (max-width: 560px) {
+  .board {
+    grid-template-columns: 1fr;
+    gap: 2.2rem;
+    padding-inline: 0.6rem;
+  }
+}
+
+.note {
+  --note: #fde68a;
+  position: relative;
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 260ms cubic-bezier(0.25, 1.4, 0.45, 1);
+}
+.note[data-color="pink"] { --note: #fbcfe0; }
+.note[data-color="teal"] { --note: #aee3d8; }
+.note[data-color="green"] { --note: #d4efa3; }
+.note[data-color="peach"] { --note: #fdd3ad; }
+/* shifted a little off the grid, as if stuck up by hand */
+.note:nth-child(even) { translate: 0 1.1rem; }
+@media (max-width: 560px) {
+  .note:nth-child(even) { translate: 0.8rem 0; }
+  .note:nth-child(odd) { translate: -0.3rem 0; }
+}
+.note:hover,
+.note:has(.link:focus-visible) {
+  transform: rotate(0deg) translateY(-4px);
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-height: 13.5rem;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 1.6rem 1.35rem 1.1rem;
+  color: #2b2617;
+  text-decoration: none;
+  font-family: "Excalifont", "Comic Sans MS", system-ui, sans-serif;
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.045), transparent 16%),
+    linear-gradient(135deg, var(--note), color-mix(in srgb, var(--note) 86%, #d08a00));
+  /* the bottom corner curls up off the wall */
+  border-radius: 1px 1px 3px 18px / 1px 1px 3px 8px;
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.12),
+    5px 12px 16px -9px rgba(0, 0, 0, 0.38);
+  outline: none;
+  transition: box-shadow 260ms ease;
+}
+.note:hover .link {
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.1),
+    8px 20px 24px -12px rgba(0, 0, 0, 0.4);
+}
+.link:focus-visible {
+  outline: 2px dashed #2b2617;
+  outline-offset: 4px;
+}
+:global(html[data-theme="moonlight"]) .link {
+  filter: brightness(0.86);
+}
+
+.tape {
+  position: absolute;
+  z-index: 1;
+  top: -0.55rem;
+  left: 50%;
+  width: 4.6rem;
+  height: 1.15rem;
+  translate: -50% 0;
+  rotate: -3deg;
+  /* the shadow sits on the wrapper so the torn clip below doesn't cut it off */
+  filter: drop-shadow(0 1px 1.5px rgba(60, 45, 10, 0.28));
+  pointer-events: none;
+}
+.tape::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* frosted, faintly grey-warm washi with darker creases along its long edges */
+  background:
+    linear-gradient(to bottom, rgba(90, 75, 40, 0.16), transparent 22%, transparent 78%, rgba(90, 75, 40, 0.16)),
+    rgba(250, 248, 240, 0.72);
+  clip-path: polygon(3% 0, 97% 4%, 100% 30%, 96% 60%, 99% 100%, 2% 96%, 0 70%, 4% 40%);
+}
+.note:nth-child(3n + 2) .tape { left: 30%; rotate: 4deg; }
+.note:nth-child(3n) .tape { left: 68%; rotate: -6deg; }
+:global(html[data-theme="moonlight"]) .tape {
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45));
+}
+:global(html[data-theme="moonlight"]) .tape::before {
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.18), transparent 22%, transparent 78%, rgba(0, 0, 0, 0.18)),
+    rgba(225, 222, 212, 0.6);
+}
+
+/* a little print of the post's cover, stuck to the note at its own angle */
+.print {
+  display: block;
+  margin: 0.15rem 0 0.55rem;
+  padding: 5px 5px 5px;
+  background: #fff;
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.12),
+    2px 4px 8px -4px rgba(0, 0, 0, 0.3);
+  rotate: calc(var(--tilt, 0deg) * -0.9);
+  transition: rotate 260ms cubic-bezier(0.25, 1.4, 0.45, 1);
+}
+.print > img,
+.print > svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  /* the covers are diagrams on white: show all of it, letterboxed in white */
+  object-fit: contain;
+  padding: 4px;
+  box-sizing: border-box;
+  background: #fff;
+}
+.note:hover .print {
+  rotate: 0deg;
+}
+
+/* on the corkboard: as many columns as fit, each note held by a pushpin */
+.board[data-variant="pin"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
+  gap: 2.8rem 2rem;
+  padding: 0;
+}
+.pin {
+  --head: #d8433b;
+  position: absolute;
+  z-index: 2;
+  top: 0.35rem;
+  left: 50%;
+  width: 0.95rem;
+  height: 0.95rem;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff8 0 0.12rem, transparent 0.2rem), radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--head) 70%, #fff), var(--head) 55%, color-mix(in srgb, var(--head) 60%, #000));
+  /* the pin's own shadow, thrown down-right onto the note */
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.35),
+    3px 5px 4px -1px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+.note:nth-child(3n + 2) .pin { --head: #3a74d8; left: 46%; }
+.note:nth-child(3n) .pin { --head: #e8b22a; left: 55%; }
+.note:nth-child(4n) .pin { --head: #3aa27a; }
+
+.title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 400;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.blurb {
+  margin: 0;
+  font-size: 1.02rem;
+  line-height: 1.35;
+  opacity: 0.72;
+  text-wrap: pretty;
+}
+.date {
+  margin-top: auto;
+  padding-top: 0.4rem;
+  font-size: 0.92rem;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note,
+  .link,
+  .print {
+    transition: none;
+  }
+}

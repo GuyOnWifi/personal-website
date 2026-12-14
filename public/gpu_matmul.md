@@ -2,6 +2,7 @@
 title: cuda sgemm on an rtx 3060
 description: 0 → 110% of cuBLAS on a consumer card.
 date: 2026-10-23
+cover: /gpu_matmul/gpu.webp
 tags: [cuda, gpu, performance, matmul]
 ---
 

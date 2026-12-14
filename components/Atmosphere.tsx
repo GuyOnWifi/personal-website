@@ -3,8 +3,14 @@
 // Background atmosphere layers:
 //  - a night starfield that fades in via --star-opacity (1 in moonlight, 0 in sunlight)
 //  - a static film grain to kill gradient banding
+//  - on the homepage: falling leaves (sunlight) or cursor star lines (moonlight)
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import AmbientLeaves from "./effects/AmbientLeaves";
+import StarLines from "./effects/StarLines";
+import Backdrop from "./effects/Backdrop";
+import { useTheme } from "./effects/useTheme";
+import { useView } from "@/lib/useView";
 
 interface Dot {
     id: number;
@@ -19,6 +25,10 @@ interface Dot {
 export default function Atmosphere() {
     const pathname = usePathname();
     const isBlog = !!pathname?.startsWith("/blog");
+    const view = useView();
+    // the classic homepage (in notebook mode / is the pad, with its own desk)
+    const isHome = pathname === "/" && view === "classic";
+    const theme = useTheme();
     const [stars, setStars] = useState<Dot[]>([]);
 
     useEffect(() => {
@@ -64,6 +74,12 @@ export default function Atmosphere() {
             </div>
 
             <div className="grain fixed inset-0 -z-10 pointer-events-none" />
+
+            {/* homepage only: leaves drifting by day, stars joining up round the cursor by night */}
+            {isHome && theme === "sunlight" && <AmbientLeaves />}
+            {isHome && theme === "moonlight" && <StarLines />}
+            {/* homepage only: hovering a row brings its piece out in the background */}
+            {isHome && <Backdrop />}
         </>
     );
 }

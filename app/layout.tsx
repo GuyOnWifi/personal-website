@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Dancing_Script } from "next/font/google";
 import "./globals.css";
+import "@/components/effects/effects.css";
+import "@/components/notebook/desk-transition.css";
 import Atmosphere from "@/components/Atmosphere";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
+import TarotWidget from "@/components/tarot/TarotWidget";
+import ViewSwitch from "@/components/ViewSwitch";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -158,6 +162,8 @@ export default function RootLayout({
           <Footer />
         </div>
         <Analytics />
+        <TarotWidget />
+        <ViewSwitch />
         <SpeedInsights />
       </body>
     </html>

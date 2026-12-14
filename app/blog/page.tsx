@@ -1,90 +1,41 @@
-import fs from "fs";
-import path from "path";
-import Link from "next/link";
-import { BookOpen } from "lucide-react";
 import type { Metadata } from "next";
-import matter from "gray-matter";
+import NoteBoard from "@/components/blog/NoteBoard";
+import { DRAWN_COVERS } from "@/components/blog/covers";
+import { blogIndexMetadata, getBlogIndex } from "@/lib/blogs";
 
-export const metadata: Metadata = {
-    title: "writing",
-    description: "notes on software, deep learning, and side projects.",
-    alternates: { canonical: "/blog" },
-    openGraph: {
-        title: "writing by eason huang",
-        description: "notes on software, deep learning, and side projects.",
-        url: "/blog",
-        type: "website",
-    },
-};
+// The classic writing index. In notebook mode (the default) proxy.ts serves
+// app/notebook/blog instead, at this same URL.
+export const metadata: Metadata = blogIndexMetadata;
 
-export default async function BlogListPage() {
-    const publicDir = path.join(process.cwd(), "public");
-    const files = fs.readdirSync(publicDir);
-    const blogs = files
-        .filter((file) => file.endsWith(".md"))
-        .map((file) => {
-            const slug = file.replace(".md", "");
-            const raw = fs.readFileSync(path.join(publicDir, file), "utf-8");
-            const { data } = matter(raw);
-            return {
-                slug,
-                title:
-                    (data.title as string) ||
-                    slug.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "),
-                description: (data.description as string) || "",
-                date: data.date ? new Date(data.date as string) : null,
-            };
-        })
-        .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
+export default function BlogListPage() {
+    const blogs = getBlogIndex();
 
     return (
-        <div className="py-12 pb-24">
-            <div className="mb-12">
-                <h1 className="text-4xl font-bold flex items-center gap-3">
-                    <BookOpen className="text-accent" size={36} />
-                    writing
-                </h1>
-            </div>
+        <div className="pt-4 pb-28">
+            <h1 className="mb-10 text-4xl font-bold">writing</h1>
 
-            <div className="space-y-6">
-                {blogs.map((blog) => (
-                    <Link
-                        key={blog.slug}
-                        href={`/blog/${blog.slug}`}
-                        className="block group"
-                    >
-                        <div className="bg-foreground/[0.03] p-8 rounded-2xl border border-foreground/5 hover:border-accent/20 transition-all group-hover:-translate-y-1">
-                            <h2 className="text-2xl font-bold group-hover:text-accent transition-colors">
-                                {blog.title}
-                            </h2>
-                            {blog.description && (
-                                <p className="mt-3 opacity-60 text-base leading-relaxed">
-                                    {blog.description}
-                                </p>
-                            )}
-                            <div className="mt-4 flex items-center gap-4 text-[0.95rem] opacity-55">
-                                {blog.date && (
-                                    <time dateTime={blog.date.toISOString()}>
-                                        {blog.date.toLocaleDateString("en-US", {
-                                            year: "numeric",
-                                            month: "short",
-                                            day: "numeric",
-                                            timeZone: "UTC", // "2026-11-20" parses as UTC midnight
-                                        }).toLowerCase()}
-                                    </time>
-                                )}
-                                <span>read article</span>
-                            </div>
-                        </div>
-                    </Link>
-                ))}
-
-                {blogs.length === 0 && (
-                    <div className="text-center py-20 opacity-50 italic">
-                        no blog posts found yet. check back soon!
-                    </div>
-                )}
-            </div>
+            {blogs.length > 0 ? (
+                <NoteBoard
+                    posts={blogs.map((b) => {
+                        // the print taped to the note: a drawn cover, else the post's own picture
+                        const Drawn = DRAWN_COVERS[b.slug];
+                        return {
+                            slug: b.slug,
+                            title: b.title.toLowerCase(),
+                            blurb: b.blurb,
+                            date: b.date ? b.date.toISOString() : null,
+                            cover: Drawn ? (
+                                <Drawn />
+                            ) : b.cover ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={b.cover} alt="" loading="lazy" decoding="async" />
+                            ) : null,
+                        };
+                    })}
+                />
+            ) : (
+                <p className="py-20 text-center opacity-50">no posts yet.</p>
+            )}
         </div>
     );
 }

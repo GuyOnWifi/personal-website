@@ -1,0 +1,1527 @@
+/* The notebook look (app/notebook, served at / in notebook mode).
+   A top-bound reporter's pad lying on a desk: one ruled page over a sticker
+   booklet. The whole pad is sized off one unit, --rule (the ruling pitch),
+   which is chosen so the page fits the viewport height. Every line box on the
+   page is exactly one --rule tall and the printed rules are drawn at the
+   text baseline (--base into each row), so handwriting sits on the lines. */
+
+@property --curl {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.desk {
+  /* ---- sunlight: a pad on a pale desk by a window ---- */
+  --desk: #e3ded4;
+  --desk-light: rgba(255, 253, 246, 0.7);
+  --desk-vignette: rgba(70, 58, 44, 0.16);
+  --desk-grain: 0.05;
+  --paper: #fcfbf6;
+  --paper-back: #f1efe6;
+  --paper-fold: #dcd9cd;
+  --paper-edge: #d4d0c4;
+  --paper-light: rgba(255, 255, 255, 0);
+  --paper-falloff: rgba(90, 80, 60, 0.05);
+  --board: #b3a487;
+  --rule-c: #b9cde6;
+  --margin-c: #ec9c9c;
+  --ink: #23252f;
+  --ink-soft: #474c5c;
+  --pen: #2445a3; /* ballpoint, for headings */
+  --wire-1: #6f7480;
+  --wire-2: #e9ebef;
+  --wire-3: #8d929d;
+  --wire-back: #7c818c;
+  --hole: #6c665b;
+  --hole-lip: rgba(255, 255, 255, 0.7);
+  --shadow:
+    0 0.5px 0.5px rgba(50, 40, 30, 0.22),
+    0 2px 3px -1px rgba(50, 40, 30, 0.16),
+    0 7px 12px -5px rgba(50, 40, 30, 0.2),
+    0 22px 38px -16px rgba(50, 40, 30, 0.26),
+    0 48px 70px -34px rgba(50, 40, 30, 0.24);
+  --hl-yellow: #ffe83d;
+  --hl-green: #9df25a;
+  --hl-pink: #ff8fc6;
+  --hl-opacity: 0.72;
+  --hl-blend: multiply;
+  --hl-z: 1; /* the marker lies over the ink */
+  --link-ink: var(--ink);
+  --hatch-opacity: 0.85;
+  --tab-dim: 1;
+  --flap-hi: #ffffff; /* the fold of a dog-ear catching the light */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.26  0 0 0 0 0.2  0 0 0 0.32 -0.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --grain-blend: multiply;
+
+  /* the booklet page: kraft card */
+  --kraft: #c9a57a;
+  --kraft-ink: #3b2614;
+  --kraft-soft: #5e4229;
+  --kraft-back: #b7946a;
+  --sticker-shadow: drop-shadow(0 1px 0.5px rgba(60, 35, 10, 0.3)) drop-shadow(0 5px 7px rgba(60, 35, 10, 0.28));
+  --sticker-lift: drop-shadow(0 2px 1px rgba(60, 35, 10, 0.25)) drop-shadow(0 12px 14px rgba(60, 35, 10, 0.3));
+
+  /* ---- geometry: everything is a multiple of --rule ----
+     The pad is 25 rules wide and, with the coil, the tilt and the desk
+     around it, about 36.5 rules tall; pick the largest rule that fits, but
+     never so small the handwriting gets hard to read (short screens scroll). */
+  --pad-y: clamp(18px, 4vh, 44px);
+  --rule: min(26px, max(24px, calc((100svh - 2 * var(--pad-y)) / 34.8)), calc((100vw - 200px) / 25));
+  --page-w: calc(var(--rule) * 25);
+  --head: calc(var(--rule) * 1.9);
+  --foot: calc(var(--rule) * 0.75);
+  --margin: calc(var(--rule) * 2.4);
+  --gutter: calc(var(--rule) * 1.1);
+  --base: calc(var(--rule) * 0.74); /* where the baseline falls in a row */
+  --text: calc(var(--rule) * 0.7);
+  --small: calc(var(--rule) * 0.64);
+  --coil-h: calc(var(--rule) * 1.45);
+  --coil-up: calc(var(--coil-h) * 14 / 34); /* wire above the paper's top edge */
+
+  /* the desk fills the viewport, whatever column the layout puts us in */
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  min-height: 100svh;
+  box-sizing: border-box;
+  padding: var(--pad-y) 16px;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  font-family: "Excalifont", "Comic Sans MS", system-ui, sans-serif;
+  color: var(--ink);
+  background-color: var(--desk);
+  background-image:
+    radial-gradient(110% 80% at 18% 0%, var(--desk-light), transparent 62%),
+    radial-gradient(140% 110% at 50% 45%, transparent 55%, var(--desk-vignette) 100%);
+}
+/* a faint grain on the desk top */
+.desk::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--desk-grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2600' height='260'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.9' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2  0 0 0 0 0.15  0 0 0 0 0.1  0 0 0 1.6 -0.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+:global(html[data-theme="moonlight"]) .desk {
+  /* ---- moonlight: the same pad under a desk lamp, late. The sheet is a
+     dark ink-blue stock written on in pale chalky pencil; the lamp warms
+     its top-left corner and the far edge falls off into the dark. ---- */
+  --desk: #0e0e0f;
+  --desk-light: rgba(255, 186, 110, 0.085);
+  --desk-vignette: rgba(0, 0, 0, 0.62);
+  --desk-grain: 0.2;
+  --paper: #1f2430;
+  --paper-back: #2a303c;
+  --paper-fold: #343b49;
+  --paper-edge: #3d4555;
+  --paper-light: rgba(255, 210, 150, 0.085);
+  --paper-falloff: rgba(0, 0, 0, 0.3);
+  --board: #241f19;
+  --rule-c: #33405a;
+  --margin-c: #84404d;
+  --ink: #ece6d8; /* chalky white pencil: 13.6:1 on the paper */
+  --ink-soft: #bdb6a8; /* 7.6:1 */
+  --pen: #a8c0ff; /* pale blue pencil, for headings: 8.9:1 */
+  --wire-1: #3a3d44;
+  --wire-2: #b9b5ab;
+  --wire-3: #52555c;
+  --wire-back: #34373d;
+  --hole: #08090b;
+  --hole-lip: rgba(255, 236, 200, 0.16);
+  --shadow:
+    0 0.5px 0.5px rgba(0, 0, 0, 0.7),
+    0 2px 3px -1px rgba(0, 0, 0, 0.6),
+    0 8px 14px -5px rgba(0, 0, 0, 0.6),
+    0 24px 42px -16px rgba(0, 0, 0, 0.7),
+    0 52px 80px -30px rgba(0, 0, 0, 0.7);
+  /* gel highlighters on dark stock: a translucent band under the writing */
+  --hl-yellow: #f0d64a;
+  --hl-green: #8fdc63;
+  --hl-pink: #f08cc2;
+  --hl-opacity: 0.34;
+  --hl-blend: normal;
+  --hl-z: -1;
+  --link-ink: #fff7e6; /* >= 5.5:1 over any of the three bands */
+  --hatch-opacity: 1;
+  --tab-dim: 0.7;
+  --flap-hi: #4a5262;
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.85  0 0 0 0 0.85  0 0 0 0 0.9  0 0 0 0.16 -0.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --grain-blend: normal;
+
+  /* the booklet: dark kraft board, pale pencil */
+  --kraft: #4a3a29;
+  --kraft-ink: #f2e4cc;
+  --kraft-soft: #d6c3a5; /* 6.3:1 */
+  --kraft-back: #3a2e21;
+  --sticker-shadow: drop-shadow(0 1px 0.5px rgba(0, 0, 0, 0.55)) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+  --sticker-lift: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55)) drop-shadow(0 14px 16px rgba(0, 0, 0, 0.5));
+}
+
+/* the pad and the corkboard carry their own nav (index tabs) and sign-off,
+   so the site's header and footer step aside beside them */
+:global(body):has(.desk) :global([data-site-chrome]) {
+  display: none;
+}
+
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* ---- the pad ---- */
+
+/* the homepage's hover pieces land out on the desk, either side of the pad */
+.desk > :global(.fx-backdrop) {
+  z-index: 0;
+}
+.desk > :global(.fx-backdrop) > :global(div) {
+  /* the pad (with its tabs) is wider than the homepage's text column */
+  --gutter: max(16px, calc(50% - var(--rule) * 16 - var(--w) - 24px - var(--dx, 0px)));
+}
+
+.pad {
+  position: relative;
+  z-index: 1;
+  width: var(--page-w);
+  padding-top: var(--coil-up);
+  margin-right: calc(var(--rule) * 1.6); /* optical centring with the tabs */
+  transform: rotate(-1.75deg);
+  container-type: inline-size;
+}
+
+/* chipboard back cover, a touch bigger than the pages, carrying the shadow */
+.board {
+  position: absolute;
+  z-index: 0;
+  top: var(--coil-up);
+  left: 1px;
+  right: -5px;
+  bottom: -7px;
+  border-radius: 3px 3px 5px 5px;
+  background: var(--board);
+  box-shadow: var(--shadow);
+}
+/* the sheets under the top one, their edges fanning out a hair */
+.sheets {
+  position: absolute;
+  z-index: 0;
+  top: var(--coil-up);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 3px 3px 4px 4px;
+  background: var(--paper);
+  box-shadow:
+    0.6px 1px 0 0 var(--paper-edge),
+    1.3px 2px 0 0 var(--paper),
+    1.8px 2.8px 0 0 var(--paper-edge),
+    2.6px 3.8px 0 0 var(--paper),
+    3.1px 4.6px 0 0 var(--paper-edge),
+    3.8px 5.5px 0 0 var(--paper-fold);
+}
+
+.stack {
+  display: grid;
+  position: relative;
+  z-index: 2;
+}
+.stack > * {
+  grid-area: 1 / 1;
+}
+
+/* ---- spiral binding, across the top ---- */
+
+.coil {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: calc(var(--rule) * 0.55);
+  right: calc(var(--rule) * 0.55);
+  height: var(--coil-h);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.turn {
+  flex: none;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 20 / 34;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+}
+.hole {
+  fill: var(--hole);
+}
+.holeLip {
+  stroke: var(--hole-lip);
+  stroke-width: 0.8;
+}
+.wireBack {
+  stroke: var(--wire-back);
+  stroke-width: 2.3;
+}
+.wire {
+  stroke: url(#nb-wire);
+  stroke-width: 2.6;
+}
+.wireStop1 {
+  stop-color: var(--wire-1);
+}
+.wireStop2 {
+  stop-color: var(--wire-2);
+}
+.wireHi {
+  stroke: var(--wire-2);
+  stroke-width: 0.7;
+  opacity: 0.85;
+}
+@container (max-width: 560px) {
+  .turn:nth-child(n + 22) { display: none; }
+}
+@container (max-width: 480px) {
+  .turn:nth-child(n + 19) { display: none; }
+}
+@container (max-width: 400px) {
+  .turn:nth-child(n + 16) { display: none; }
+}
+@container (max-width: 340px) {
+  .turn:nth-child(n + 14) { display: none; }
+}
+
+/* the flipped page, wrapped over the spiral and hanging behind */
+.tuck {
+  position: absolute;
+  z-index: 5;
+  left: 6px;
+  right: 6px;
+  top: var(--coil-up);
+  height: 0;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(to bottom, var(--paper-fold), var(--paper-back));
+  box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.12);
+  transition: height 260ms ease, top 260ms ease;
+  cursor: pointer;
+}
+.pad[data-flipped="true"] .tuck {
+  top: 0;
+  height: calc(var(--coil-up) - 2px);
+  transition-delay: 580ms;
+}
+.pad[data-flipped="true"]:has(.booklet .flip:hover, .booklet .flip:focus-visible) .tuck,
+.pad[data-flipped="true"] .tuck:hover {
+  top: -8px;
+  height: calc(var(--coil-up) + 6px);
+  transition-delay: 0ms;
+}
+
+/* ---- index tabs, stuck on the right edge ---- */
+
+.tabs {
+  position: absolute;
+  left: 100%;
+  top: calc(var(--coil-up) + var(--head) + var(--rule) * 3);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--rule) * 0.5);
+}
+.tab {
+  --tab: #f7cf3e;
+  --on-page: calc(var(--rule) * 0.95);
+  position: relative;
+  z-index: 1; /* stuck to a page further down: tucked under the top sheet */
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: calc(var(--on-page) + var(--rule) * 2.7);
+  height: calc(var(--rule) * 1.5);
+  margin-left: calc(-1 * var(--on-page));
+  padding-left: calc(var(--on-page) + var(--rule) * 0.42);
+  border-radius: 1px 5px 5px 1px;
+  color: #2a2418;
+  text-decoration: none;
+  filter: brightness(var(--tab-dim));
+  /* plastic film: see-through where it lies on the paper, a little gloss */
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.05)),
+    linear-gradient(to right, color-mix(in srgb, var(--tab) 55%, transparent) var(--on-page), var(--tab) var(--on-page));
+  box-shadow:
+    inset -1px 0 0 rgba(0, 0, 0, 0.08),
+    1px 1px 1px rgba(40, 30, 20, 0.22),
+    2px 3px 5px -2px rgba(40, 30, 20, 0.28);
+  transform: translateX(calc(var(--rule) * -0.2)) rotate(0.6deg);
+  transition: transform 180ms ease;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab[data-color="teal"] {
+  --tab: #74cbbd;
+  transform: translateX(calc(var(--rule) * -0.2)) rotate(-0.4deg);
+}
+/* the current page's tab is on the top sheet, a little further out */
+.tab[data-current="true"] {
+  z-index: 3;
+  transform: translateX(calc(var(--rule) * 0.15)) rotate(0deg);
+}
+.tab:hover {
+  transform: translateX(calc(var(--rule) * 0.05));
+}
+.tab[data-current="true"]:hover {
+  transform: translateX(calc(var(--rule) * 0.25));
+}
+.tab:focus-visible {
+  outline: 2px dashed var(--pen);
+  outline-offset: 3px;
+}
+.tabLabel {
+  font-size: calc(var(--rule) * 0.72);
+  line-height: 1;
+  transform: rotate(-2deg) translateY(1px);
+  white-space: nowrap;
+}
+.tab[data-current="true"] .tabLabel {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+/* ---- the notes sheet ---- */
+
+.sheetWrap {
+  position: relative;
+  z-index: 1;
+  perspective: 2600px;
+  perspective-origin: 50% 0;
+  transition: opacity 160ms ease;
+}
+
+.sheet {
+  --curl: calc(var(--rule) * 0.6);
+  position: relative;
+  height: 100%;
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+  /* just the hover peel; the turn itself is keyframed in FlipPad. Kept quick
+     so the corner has stopped moving by the time you click it */
+  transition:
+    transform 260ms ease-out,
+    --curl 260ms ease;
+}
+
+.face {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  backface-visibility: hidden;
+  border-radius: 3px 3px 4px 4px;
+  background-color: var(--paper);
+  /* red margin line, then the rules (starting below the blank head band) */
+  background-image:
+    linear-gradient(to right, transparent calc(var(--margin) - 3px), var(--margin-c) calc(var(--margin) - 3px), var(--margin-c) calc(var(--margin) - 1.6px), transparent calc(var(--margin) - 1.6px)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--base) - 1px), var(--rule-c) calc(var(--base) - 1px) var(--base), transparent var(--base) var(--rule));
+  background-position: 0 0, 0 var(--head);
+  background-size: 100% 100%, 100% calc(100% - var(--head) - var(--foot) + var(--base) - var(--rule) + 1px);
+  background-repeat: no-repeat;
+  padding: var(--head) var(--gutter) var(--foot) var(--margin);
+  /* the dog-eared corner is cut away here, drawn by .curl */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--curl)), calc(100% - var(--curl)) 100%, 0 100%);
+}
+/* light across the page, and a faint paper grain */
+.face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image:
+    var(--paper-grain),
+    radial-gradient(120% 70% at 22% 0%, var(--paper-light), transparent 70%),
+    linear-gradient(155deg, transparent 35%, var(--paper-falloff));
+  mix-blend-mode: var(--grain-blend);
+  opacity: 0.9;
+}
+
+/* shading on the face as it turns away from the light (FlipPad animates it) */
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, rgba(20, 16, 10, 0.15), rgba(20, 16, 10, 0.7));
+  opacity: 0;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+/* the turning page's shadow on the page below: anchored at the binding,
+   it shrinks up toward the spiral as the page lifts away */
+.cast {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  border-radius: inherit;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.42) 92%, rgba(0, 0, 0, 0.05));
+  transform-origin: 50% 0;
+  opacity: 0;
+  pointer-events: none;
+}
+/* while FlipPad's keyframes run, the CSS transitions on the same properties
+   step aside (a running transition would outrank the animation) */
+.pad[data-turning] .sheet {
+  transition: --curl 260ms ease;
+}
+.pad[data-turning] .sheetWrap {
+  transition: none;
+}
+
+/* the back of the sheet, seen mid-flip */
+.faceBack {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, var(--paper-back), var(--paper-fold));
+  transform: rotateX(180deg);
+  backface-visibility: hidden;
+}
+
+/* the folded-over corner: the back of the paper, lit along the fold */
+.curl {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  width: var(--curl);
+  height: var(--curl);
+  backface-visibility: hidden;
+  filter: drop-shadow(-2px -2px 2.5px rgba(0, 0, 0, 0.22)) drop-shadow(-5px -6px 7px rgba(0, 0, 0, 0.12));
+  pointer-events: none;
+}
+.curl::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0 0 0 2px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  background:
+    linear-gradient(to top left, transparent 49%, var(--flap-hi) 52%, var(--paper-back) 68%, var(--paper-fold) 100%);
+}
+
+/* peel: hovering or focusing the corner lifts it, a preview of the turn */
+.sheet:has(.flip:hover),
+.sheet:has(.flip:focus-visible) {
+  --curl: max(64px, calc(var(--rule) * 2.7));
+  transform: rotateX(2.5deg);
+}
+
+/* flipped: up and over the spiral, then tucked away behind */
+.sheetWrap[data-flipped="true"] .sheet {
+  --curl: 0px;
+  transform: rotateX(180deg);
+}
+.sheetWrap[data-flipped="true"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease 620ms;
+}
+
+/* ---- writing: every line box is one rule ---- */
+
+.ruled {
+  line-height: var(--rule);
+  font-size: var(--text);
+}
+
+/* the name sits up in the head band, on the first rule */
+.masthead {
+  position: relative;
+  z-index: 5; /* its sticky note goes over the lines below */
+  margin: calc(var(--rule) * -1) 0 0;
+  /* raised, it spans the corner doodle (the theme switch), so only the
+     name itself takes the pointer */
+  pointer-events: none;
+}
+.name {
+  font-size: calc(var(--rule) * 1.5);
+  line-height: calc(var(--rule) * 2);
+  height: calc(var(--rule) * 2);
+  font-weight: 400;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+  margin: 0;
+  transform: translateY(calc(var(--rule) * 0.39)) rotate(-1deg);
+  transform-origin: left bottom;
+}
+
+/* the name: "eason huang" rolls over to 黄艾曦 while you point at it */
+.nameWrap {
+  position: relative;
+  display: inline-block;
+  pointer-events: auto;
+}
+.nameRoll {
+  display: inline-grid;
+  overflow: hidden;
+  /* room for the brush strokes and descenders while rolling */
+  padding: 0.2em 0.15em 0.12em;
+  margin: -0.2em -0.15em -0.12em;
+  outline: none;
+  cursor: help;
+  border-radius: 4px;
+}
+.nameWrap::after {
+  /* pencil dots under the name: a hint that it does something on hover */
+  content: "";
+  position: absolute;
+  left: 0.05em;
+  right: 0.05em;
+  bottom: 0.2em;
+  height: 3px;
+  background: radial-gradient(circle, var(--pen) 0 1.1px, transparent 1.5px) 0 50% / 7px 3px repeat-x;
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+.nameWrap[data-open]::after {
+  opacity: 0;
+}
+.nameRoll:focus-visible {
+  outline: 2px dashed var(--pen);
+  outline-offset: 2px;
+}
+.nameEn,
+.nameZh {
+  grid-area: 1 / 1;
+  transition:
+    translate 380ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 260ms ease;
+}
+.nameZh {
+  /* han sit low on the ideographic baseline; lift them onto the rule */
+  position: relative;
+  top: -0.14em;
+  font-size: 1.12em;
+  letter-spacing: 0.06em;
+  translate: 0 -80%;
+  opacity: 0;
+}
+.nameWrap[data-open] .nameEn {
+  translate: 0 80%;
+  opacity: 0;
+}
+.nameWrap[data-open] .nameZh {
+  translate: 0 0;
+  opacity: 1;
+}
+
+.nameNote {
+  --note: #fde68a;
+  position: absolute;
+  left: calc(var(--rule) * 0.6);
+  top: calc(100% + var(--rule) * 0.9);
+  z-index: 30;
+  display: grid;
+  gap: calc(var(--rule) * 0.45);
+  width: max-content;
+  max-width: calc(var(--rule) * 14);
+  padding: calc(var(--rule) * 0.75) calc(var(--rule) * 0.6) calc(var(--rule) * 0.55);
+  font-size: var(--small);
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: #2b2617;
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.04), transparent 18%),
+    linear-gradient(135deg, var(--note), color-mix(in srgb, var(--note) 88%, #e8a400));
+  border-radius: 1px 1px 2px 14px / 1px 1px 2px 6px;
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.12),
+    6px 12px 18px -8px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  transform-origin: 50% 0;
+  opacity: 0;
+  transform: translateY(-8px) rotate(-9deg) scale(0.86);
+  transition:
+    opacity 140ms ease,
+    transform 160ms ease;
+}
+:global(html[data-theme="moonlight"]) .nameNote {
+  --note: #e9cf6e;
+  filter: brightness(0.86);
+}
+.nameWrap[data-open] .nameNote {
+  opacity: 1;
+  transform: rotate(-2.5deg);
+  transition:
+    opacity 120ms ease,
+    transform 420ms cubic-bezier(0.25, 1.5, 0.45, 1);
+}
+.noteTape {
+  position: absolute;
+  top: calc(var(--rule) * -0.3);
+  left: 50%;
+  width: calc(var(--rule) * 2.4);
+  height: calc(var(--rule) * 0.62);
+  translate: -50% 0;
+  rotate: 3deg;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.04);
+  clip-path: polygon(3% 0, 97% 4%, 100% 30%, 96% 60%, 99% 100%, 2% 96%, 0 70%, 4% 40%);
+}
+/* from the note up to the name: the tip stops just under 艾 */
+.nameArrow {
+  position: absolute;
+  left: calc(var(--rule) * 0.9);
+  top: calc(var(--rule) * -1.56);
+  width: calc(var(--rule) * 1.5);
+  height: calc(var(--rule) * 2.2);
+  fill: none;
+  stroke: #2b2617;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+.noteRow {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--rule) * 0.4);
+}
+.noteChar {
+  display: grid;
+  justify-items: center;
+  flex: none;
+  width: calc(var(--rule) * 1.4);
+  font-size: calc(var(--rule) * 1.05);
+  line-height: 1;
+}
+.notePinyin {
+  font-family: "Excalifont", system-ui, sans-serif;
+  font-size: calc(var(--rule) * 0.42);
+  opacity: 0.7;
+  margin-bottom: 1px;
+}
+.noteMeaning {
+  white-space: normal;
+  max-width: calc(var(--rule) * 11);
+}
+
+.section {
+  margin-top: var(--rule); /* one blank line between blocks */
+}
+
+.heading {
+  position: relative;
+  display: block;
+  width: fit-content;
+  font-size: calc(var(--rule) * 0.92);
+  font-weight: 400;
+  height: var(--rule);
+  line-height: var(--rule);
+  color: var(--pen);
+  margin: 0;
+  transform: translateY(var(--heading-nudge, 0px)) rotate(-1deg);
+}
+
+.underline {
+  position: absolute;
+  left: -4px;
+  bottom: calc(var(--rule) - var(--base) - 4px);
+  width: calc(100% + 10px);
+  height: calc(var(--rule) * 0.34);
+  fill: none;
+  stroke: var(--pen);
+  overflow: visible;
+}
+
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-left: calc(var(--rule) * 1.05);
+}
+.bullet {
+  position: absolute;
+  left: calc(var(--rule) * 0.1);
+  top: calc(var(--base) - var(--rule) * 0.66);
+  width: calc(var(--rule) * 0.78);
+  height: calc(var(--rule) * 0.7);
+  fill: none;
+  stroke: var(--ink-soft);
+  overflow: visible;
+}
+.line {
+  display: block;
+  height: var(--rule);
+  transform: translateY(calc(var(--rule) * 0.05));
+  white-space: nowrap;
+}
+/* the hover target for the desk effects: the writing plus a little air on
+   each side, exactly one rule tall so neighbouring lines never overlap */
+.zone {
+  display: inline-block;
+  height: var(--rule);
+  padding-inline: calc(var(--rule) * 0.5);
+  margin-inline: calc(var(--rule) * -0.5);
+}
+.desc.zone {
+  display: block;
+  height: auto;
+  width: fit-content;
+  max-width: calc(100% + var(--rule));
+  padding-inline: calc(var(--rule) * 0.5) calc(var(--rule) * 0.5);
+  margin-inline: calc(var(--rule) * -0.5 + 0.6em) calc(var(--rule) * -0.5);
+  padding-left: calc(var(--rule) * 0.5);
+}
+.title {
+  color: var(--ink-soft);
+}
+/* a logo never strands at a line end away from its link */
+.keep {
+  white-space: nowrap;
+}
+.desc {
+  display: block;
+  font-size: var(--small);
+  text-wrap: balance;
+  transform: translateY(calc(var(--rule) * 0.11));
+  color: var(--ink-soft);
+  padding-left: 0.6em;
+}
+
+.inlineArrow {
+  display: inline-block;
+  width: 1.15em;
+  height: 0.9em;
+  vertical-align: -0.05em;
+  fill: none;
+  stroke: currentColor;
+  overflow: visible;
+  margin: 0 0.1em;
+}
+
+/* ---- logos ---- */
+
+.doodle {
+  display: inline-block;
+  width: calc(var(--rule) * 0.84);
+  height: calc(var(--rule) * 0.84);
+  vertical-align: calc(var(--rule) * -0.16);
+  margin: 0 1px;
+  overflow: visible;
+  fill: none;
+}
+.d_ink {
+  stroke: var(--ink);
+}
+.d_hatch {
+  stroke: var(--hue);
+  opacity: var(--hatch-opacity);
+}
+.d_brand {
+  stroke: var(--hue);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+
+/* ---- the link and its marker swipe ---- */
+
+.link {
+  position: relative;
+  display: inline-block;
+  color: var(--ink);
+  text-decoration: none;
+  padding: 0 2px;
+  isolation: isolate;
+  border-radius: 3px;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.link:focus-visible {
+  outline: 2px dashed var(--pen);
+  outline-offset: 2px;
+}
+.linkText {
+  position: relative;
+  color: var(--link-ink);
+}
+
+.swipe {
+  position: absolute;
+  left: -5px;
+  right: -7px;
+  top: calc(var(--rule) * 0.2);
+  width: calc(100% + 12px);
+  height: calc(var(--rule) * 0.72);
+  overflow: visible;
+  fill: var(--hl);
+  opacity: var(--hl-opacity);
+  mix-blend-mode: var(--hl-blend);
+  transform: rotate(var(--tilt));
+  z-index: var(--hl-z);
+  pointer-events: none;
+  clip-path: inset(-20% -5% -20% -5%);
+  animation: swipe 340ms cubic-bezier(0.55, 0.1, 0.4, 1) both;
+  animation-delay: calc(250ms + var(--i) * 90ms);
+  transition: opacity 160ms ease;
+}
+.link:hover .swipe {
+  opacity: calc(var(--hl-opacity) + 0.12);
+}
+.ink {
+  filter: url(#nb-marker);
+}
+.dab {
+  opacity: 0.55;
+}
+
+.section[data-marker="yellow"] {
+  --hl: var(--hl-yellow);
+}
+.section[data-marker="green"] {
+  --hl: var(--hl-green);
+}
+.section[data-marker="pink"] {
+  --hl: var(--hl-pink);
+}
+
+@keyframes swipe {
+  from {
+    clip-path: inset(-20% 105% -20% -5%);
+  }
+  to {
+    clip-path: inset(-20% -5% -20% -5%);
+  }
+}
+
+.bob {
+  animation: bob 420ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+@keyframes bob {
+  0% {
+    transform: translateY(0) rotate(0);
+  }
+  30% {
+    transform: translateY(-6px) rotate(-2deg);
+  }
+  60% {
+    transform: translateY(2px) rotate(1deg);
+  }
+  80% {
+    transform: translateY(-1px) rotate(0);
+  }
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+}
+
+/* ---- sign-off: the footer, written at the foot of the page ---- */
+
+.footRow {
+  display: flex;
+  align-items: baseline;
+  height: var(--rule);
+  margin-top: var(--rule);
+  /* leave the bottom-right to the dog-ear and its label */
+  padding-right: calc(var(--rule) * 7);
+}
+.signoff {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--rule) * 0.7);
+  margin: 0;
+  min-width: 0;
+}
+.signature {
+  font-size: var(--text);
+  color: var(--pen);
+  white-space: nowrap;
+}
+.socials {
+  display: inline-flex;
+  gap: calc(var(--rule) * 0.42);
+  align-self: center;
+  transform: translateY(calc(var(--base) - var(--rule) * 0.82));
+}
+.social {
+  display: inline-flex;
+  width: calc(var(--rule) * 0.82);
+  height: calc(var(--rule) * 0.82);
+  color: var(--pen);
+  opacity: 0.82;
+  border-radius: 3px;
+  outline: none;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+.social svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.social:hover,
+.social:focus-visible {
+  opacity: 1;
+  transform: translateY(-1px) rotate(-6deg) scale(1.12);
+}
+.social:focus-visible {
+  outline: 2px dashed var(--pen);
+  outline-offset: 3px;
+}
+
+/* ---- the dog-ear, bottom right: one big button, corner plus label ---- */
+
+.flip {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  min-height: max(76px, calc(var(--foot) + var(--rule) * 2.4));
+  margin: 0;
+  padding: 0 0 0 calc(var(--rule) * 0.8);
+  border: 0;
+  border-radius: 0 0 4px 0;
+  background: none;
+  font: inherit;
+  color: var(--ink-soft);
+  cursor: pointer;
+  outline: none;
+  backface-visibility: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.flipHint {
+  display: inline-block;
+  margin-bottom: var(--flip-y, var(--foot));
+  font-size: var(--small);
+  line-height: var(--rule);
+  white-space: nowrap;
+  transform: translateY(calc(var(--rule) * -0.14)) rotate(-2deg);
+  transition: transform 220ms ease, color 220ms ease;
+}
+.flipArrow {
+  display: inline-block;
+  margin-left: 0.25em;
+  font-family: system-ui, sans-serif;
+  font-size: 0.9em;
+  transition: transform 260ms ease;
+}
+/* the corner itself: as big a target as the label, or bigger */
+.flipZone {
+  flex: none;
+  align-self: stretch;
+  width: max(76px, calc(var(--rule) * 3));
+}
+.flip:hover .flipHint,
+.flip:focus-visible .flipHint {
+  color: var(--pen);
+  transform: translate(-3px, calc(var(--rule) * -0.14 - 2px)) rotate(-2deg);
+}
+.flip:hover .flipArrow,
+.flip:focus-visible .flipArrow {
+  transform: rotate(-20deg) translateY(-1px);
+}
+.flip:focus-visible .flipHint {
+  outline: 2px dashed var(--pen);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+/* ---- the corner doodle: theme switch ---- */
+
+.corner {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--head) - var(--rule) * 0.55);
+  right: calc(var(--gutter) + var(--rule) * 0.1);
+  width: calc(var(--rule) * 1.9);
+  height: calc(var(--rule) * 1.75);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: 6px;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.corner:focus-visible {
+  outline: 2px dashed var(--pen);
+  outline-offset: 4px;
+}
+.cornerArt {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: calc(var(--rule) * 0.12);
+  box-sizing: border-box;
+  transform: rotate(8deg);
+}
+.corner:hover .cornerArt,
+.corner:focus-visible .cornerArt {
+  animation: wiggle 560ms ease-in-out;
+  transform: rotate(8deg) scale(1.1);
+}
+@keyframes wiggle {
+  0% { transform: rotate(8deg) scale(1); }
+  25% { transform: rotate(-6deg) scale(1.1); }
+  50% { transform: rotate(16deg) scale(1.12); }
+  75% { transform: rotate(2deg) scale(1.1); }
+  100% { transform: rotate(8deg) scale(1.1); }
+}
+.cornerArt svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.cornerMoon,
+.hintMoon {
+  display: none;
+}
+:global(html[data-theme="moonlight"]) .cornerSun,
+:global(html[data-theme="moonlight"]) .hintSun {
+  display: none;
+}
+.cornerSun,
+:global(html[data-theme="moonlight"]) .cornerMoon {
+  display: block;
+}
+:global(html[data-theme="moonlight"]) .hintMoon {
+  display: inline;
+}
+/* a pencilled note that appears beside it */
+.cornerHint {
+  position: absolute;
+  right: calc(100% + var(--rule) * 0.15);
+  top: calc(var(--rule) * 0.1);
+  font-size: var(--small);
+  line-height: 1;
+  color: var(--pen);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(6px) rotate(-6deg);
+  transition: opacity 180ms ease, transform 220ms ease;
+}
+.cornerHint::after {
+  content: " \2192";
+  font-family: system-ui, sans-serif;
+}
+.corner:hover .cornerHint,
+.corner:focus-visible .cornerHint {
+  opacity: 1;
+  transform: translateX(0) rotate(-6deg);
+}
+
+/* ---- the booklet page ---- */
+
+/* the wrapper holds the card, its dog-ear and the flip-back button; the
+   card itself is cut away at the corner like the notes sheet */
+.booklet {
+  --curl: calc(var(--rule) * 0.6);
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  transition: --curl 260ms ease;
+}
+.booklet:has(.flip:hover),
+.booklet:has(.flip:focus-visible) {
+  --curl: max(64px, calc(var(--rule) * 2.7));
+}
+.booklet .curl::before {
+  background: linear-gradient(
+    to top left,
+    transparent 49%,
+    color-mix(in srgb, var(--kraft-back) 70%, var(--flap-hi)) 52%,
+    var(--kraft-back) 70%,
+    color-mix(in srgb, var(--kraft-back) 85%, #000) 100%
+  );
+}
+.booklet .flip {
+  color: var(--kraft-soft);
+}
+.booklet .flip:hover .flipHint,
+.booklet .flip:focus-visible .flipHint {
+  color: var(--kraft-ink);
+}
+.booklet .flip:focus-visible .flipHint {
+  outline-color: var(--kraft-ink);
+}
+
+.bookletInner {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: var(--head) var(--rule) 0;
+  border-radius: 3px 3px 5px 5px;
+  color: var(--kraft-ink);
+  background-color: var(--kraft);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9 0.6' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.25  0 0 0 0 0.15  0 0 0 0 0.05  0 0 0 0.9 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--curl)), calc(100% - var(--curl)) 100%, 0 100%);
+}
+/* lamp falloff on the card too */
+:global(html[data-theme="moonlight"]) .bookletInner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 70% at 22% 0%, var(--paper-light), transparent 70%), linear-gradient(155deg, transparent 35%, var(--paper-falloff));
+}
+/* shadow cast by the corner of the sheet above as it lifts */
+.bookletInner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(closest-side, rgba(0, 0, 0, 0.3), transparent) calc(100% + 60px) calc(100% + 60px) / 260px 260px no-repeat,
+    linear-gradient(to top, rgba(0, 0, 0, 0.1), transparent 70px);
+  opacity: 0;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+}
+.stack:has(.sheet .flip:hover) .bookletInner::after,
+.stack:has(.sheet .flip:focus-visible) .bookletInner::after {
+  opacity: 1;
+}
+.bookletHead {
+  text-align: center;
+}
+.bookletTitle {
+  position: relative;
+  display: inline-block;
+  font-size: calc(var(--rule) * 1.15);
+  font-weight: 400;
+  line-height: 1.2;
+  margin: 0;
+  transform: rotate(-1.5deg);
+}
+.bookletTitle .underline {
+  stroke: currentColor;
+  bottom: -6px;
+}
+
+/* one crowded sheet: stuck on overlapping, the one you point at comes up on top */
+.stickers {
+  position: relative;
+  list-style: none;
+  margin: calc(var(--rule) * 0.6) 0 calc(var(--foot) + var(--rule) * 0.6);
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+}
+.sticker {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -50%;
+  outline: none;
+}
+.sticker:hover,
+.sticker:focus-visible,
+.sticker:has(.stickerLink:focus-visible) {
+  z-index: 50 !important;
+}
+.stickerArt {
+  display: block;
+  width: calc(var(--w) * var(--rule) / 25);
+  height: auto;
+  overflow: visible;
+  transform: rotate(var(--tilt));
+  filter: var(--sticker-shadow);
+  transition:
+    transform 240ms cubic-bezier(0.3, 0.7, 0.3, 1),
+    filter 240ms ease;
+}
+.stickerPhoto {
+  max-width: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+/* a little peel: it lifts off the pile */
+.sticker:hover .stickerArt,
+.sticker:focus-visible .stickerArt,
+.sticker:has(.stickerLink:focus-visible) .stickerArt {
+  transform: rotate(calc(var(--tilt) * 0.6)) translateY(-4px) scale(1.06) perspective(500px) rotateX(7deg) rotateY(-5deg);
+  filter: var(--sticker-lift);
+}
+.caption {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  translate: -50% 0;
+  margin-top: calc(var(--rule) * 0.2);
+  padding: 0 0.4em;
+  font-size: var(--small);
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  border-radius: 2px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-4px) rotate(-2deg);
+  transition: opacity 160ms ease, transform 200ms ease;
+}
+.sticker[data-edge="r"] .caption {
+  left: auto;
+  right: 0;
+  translate: none;
+}
+.sticker[data-edge="l"] .caption {
+  left: 0;
+  translate: none;
+}
+.sticker:hover .caption,
+.sticker:focus-visible .caption,
+.sticker:has(.stickerLink:focus-visible) .caption {
+  opacity: 1;
+  transform: translateY(0) rotate(-2deg);
+}
+
+
+/* today's tarot card: a plain card print with a white die-cut edge */
+.tarotCard {
+  aspect-ratio: 300 / 520;
+  padding: calc(var(--rule) * 0.16);
+  background: #fbfaf6;
+  border-radius: calc(var(--rule) * 0.28);
+}
+.tarotCard img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: calc(var(--rule) * 0.14);
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.tarotCard img[data-reversed] {
+  rotate: 180deg;
+}
+.stickerLink {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: calc(var(--rule) * 0.28);
+  cursor: pointer;
+}
+.stickerLink:focus-visible {
+  outline: 2px dashed var(--kraft-ink);
+  outline-offset: 4px;
+}
+.tarotNote::after {
+  content: "tap for the whole deck";
+  display: block;
+  margin-top: 0.25em;
+  font-size: 0.8em;
+  color: var(--ink-soft);
+}
+.tarotNote {
+  width: max-content;
+  max-width: calc(var(--rule) * 10);
+  white-space: normal;
+  padding: 0.25em 0.55em 0.35em;
+}
+.tarotNoteHead {
+  display: block;
+}
+.tarotNoteBody {
+  display: block;
+  margin-top: 0.15em;
+  font-size: 0.86em;
+  line-height: 1.35;
+  color: var(--pen);
+}
+
+/* ---- phones: the pad fills the width and the page scrolls ---- */
+
+@media (max-width: 700px) {
+  .desk {
+    --rule: 23px;
+    --margin: calc(var(--rule) * 1.5);
+    --gutter: calc(var(--rule) * 0.6);
+    --page-w: calc(100vw - 30px);
+    padding: calc(20px + var(--rule) * 1.5) 14px 36px;
+    place-items: start;
+  }
+  .pad {
+    margin-right: 0;
+    transform: rotate(-0.7deg);
+  }
+  /* phones: the tabs stand up off the top edge like flags, tucked behind
+     the pad, so the page gets the full width */
+  .tabs {
+    z-index: -1;
+    left: auto;
+    right: calc(var(--rule) * 0.7);
+    top: var(--coil-up);
+    flex-direction: row;
+    gap: calc(var(--rule) * 0.25);
+    transform: translateY(-100%);
+  }
+  .tab {
+    /* the part behind the coils, so the label always clears the wire */
+    --on-page: calc(var(--coil-up) + var(--rule) * 0.35);
+    width: auto;
+    height: calc(var(--on-page) + var(--rule) * 1.45);
+    margin: 0 0 calc(-1 * var(--on-page) + var(--coil-up));
+    padding: 0 calc(var(--rule) * 0.45) var(--on-page);
+    align-items: center;
+    border-radius: 5px 5px 1px 1px;
+    background:
+      linear-gradient(to right, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.05)),
+      linear-gradient(to top, color-mix(in srgb, var(--tab) 55%, transparent) var(--on-page), var(--tab) var(--on-page));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      1px -1px 2px rgba(40, 30, 20, 0.18);
+    transform: translateY(calc(var(--rule) * 0.2)) rotate(-1.5deg);
+  }
+  .tab[data-color="teal"] {
+    transform: translateY(calc(var(--rule) * 0.2)) rotate(1.2deg);
+  }
+  .tab[data-current="true"],
+  .tab[data-current="true"]:hover {
+    transform: translateY(0) rotate(-0.5deg);
+  }
+  .tab:hover {
+    transform: translateY(calc(var(--rule) * 0.15));
+  }
+  .tabLabel {
+    font-size: calc(var(--rule) * 0.74);
+    transform: rotate(-1deg);
+  }
+  .bullet {
+    left: 0;
+    width: calc(var(--rule) * 0.7);
+  }
+  .line {
+    height: auto;
+    white-space: normal;
+    text-wrap: pretty;
+  }
+  /* wrapped lines: a plain inline hover target, so each fragment sits on
+     its own rule instead of one box a rule tall */
+  .zone {
+    display: inline;
+    height: auto;
+    padding-inline: 0;
+    margin-inline: 0;
+  }
+  .desc,
+  .desc.zone {
+    display: block;
+    width: auto;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: 0.3em 0;
+    text-wrap: pretty;
+  }
+  .footRow {
+    flex-wrap: wrap;
+    height: auto;
+    padding-right: 0;
+  }
+  /* the dog-ear's label gets its own ruled line under the sign-off */
+  .ruled {
+    padding-bottom: var(--rule);
+  }
+  .bookletInner {
+    padding: var(--head) calc(var(--rule) * 0.6) 0;
+  }
+  .stickers {
+    min-height: min(200vw, var(--rule) * 34);
+    margin-bottom: calc(var(--rule) * 2);
+  }
+  /* a wider sheet has room across, so the collage needn't run as long */
+  @media (min-width: 480px) {
+    .stickers {
+      min-height: calc(var(--rule) * 25);
+    }
+  }
+  .sticker {
+    left: var(--px);
+    top: var(--py);
+  }
+  .stickerArt {
+    width: min(calc(var(--w) * var(--rule) / 25), 78vw);
+  }
+  /* hover notes hang toward the middle of the narrow sheet */
+  .sticker[data-edge] .caption {
+    left: 50%;
+    right: auto;
+    translate: -50% 0;
+  }
+  .sticker[data-edge-phone="r"] .caption {
+    left: auto;
+    right: 0;
+    translate: none;
+  }
+  .sticker[data-edge-phone="l"] .caption {
+    left: 0;
+    translate: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe,
+  .bob,
+  .corner:hover .cornerArt,
+  .corner:focus-visible .cornerArt {
+    animation: none;
+  }
+  .swipe,
+  .tuck,
+  .tab,
+  .social,
+  .stickerArt,
+  .flipHint,
+  .flipArrow,
+  .booklet,
+  .bookletInner::after,
+  .cornerHint {
+    transition: none;
+  }
+  /* no flip and no lift: the corner just shows itself folded further, and
+     the page simply crossfades away */
+  .sheet,
+  .sheet:has(.flip:hover),
+  .sheet:has(.flip:focus-visible),
+  .sheetWrap[data-flipped="true"] .sheet {
+    transition: none;
+    transform: none;
+  }
+  .sheetWrap[data-flipped="true"] .sheet {
+    --curl: calc(var(--rule) * 0.6);
+  }
+  .sheetWrap[data-flipped="true"],
+  .sheetWrap {
+    transition: opacity 200ms ease;
+  }
+  .pad[data-flipped="true"] .tuck {
+    transition-delay: 0ms;
+  }
+  .sticker:hover .stickerArt,
+  .sticker:focus-visible .stickerArt {
+    transform: rotate(var(--tilt));
+  }
+  .nameNote,
+  .nameWrap[data-open] .nameNote {
+    transform: rotate(-2.5deg);
+    transition: opacity 150ms ease;
+  }
+  .hanzi {
+    transition: none;
+  }
+}

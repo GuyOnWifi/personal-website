@@ -22,29 +22,26 @@ export default function BlogToc({ items }: { items: TocItem[] }) {
             .map((it) => document.getElementById(it.id))
             .filter((el): el is HTMLElement => !!el);
         if (!els.length) return;
-        let frame = 0;
-        // Current section = last heading whose top has passed 30% of the viewport.
-        const update = () => {
-            frame = 0;
-            const line = window.innerHeight * 0.3;
-            let current: string | null = null;
-            for (const el of els) {
-                if (el.getBoundingClientRect().top <= line) current = el.id;
-                else break;
-            }
-            setActive(current);
-        };
-        const onScroll = () => {
-            if (!frame) frame = requestAnimationFrame(update);
-        };
-        update();
-        window.addEventListener("scroll", onScroll, { passive: true });
-        window.addEventListener("resize", onScroll);
-        return () => {
-            window.removeEventListener("scroll", onScroll);
-            window.removeEventListener("resize", onScroll);
-            if (frame) cancelAnimationFrame(frame);
-        };
+        // Current section = last heading whose top has passed 30% of the
+        // viewport. An IntersectionObserver whose root is everything above
+        // that line (the huge top margin) tells us exactly when a heading
+        // crosses it, so there is no scroll listener and no per-frame
+        // getBoundingClientRect over every heading while the page scrolls.
+        const passed = new Map<Element, boolean>();
+        const io = new IntersectionObserver(
+            (entries) => {
+                for (const e of entries) passed.set(e.target, e.isIntersecting);
+                let current: string | null = null;
+                for (const el of els) {
+                    if (passed.get(el)) current = el.id;
+                    else break;
+                }
+                setActive(current);
+            },
+            { rootMargin: "99999px 0px -70% 0px" }
+        );
+        for (const el of els) io.observe(el);
+        return () => io.disconnect();
     }, [items]);
 
     if (items.length < 3) return null;
@@ -64,13 +61,14 @@ export default function BlogToc({ items }: { items: TocItem[] }) {
                                 aria-current={on ? "location" : undefined}
                                 className="group/item flex h-3.5 cursor-pointer items-center gap-3 no-underline"
                             >
-                                {/* fixed-width slot so labels stay aligned as ticks grow */}
+                                {/* fixed-width tick scaled from the left, so growing it
+                                    is a transform (no layout per frame) */}
                                 <span className="flex w-6 shrink-0">
                                     <span
-                                        className={`block h-px transition-[width,background-color] duration-200 ${
+                                        className={`block h-px w-6 origin-left transition-[scale,background-color] duration-200 ${
                                             on
-                                                ? "w-6 bg-foreground/70"
-                                                : `${it.depth === 2 ? "w-4" : "w-2.5"} bg-foreground/15 group-hover/toc:bg-foreground/25 group-hover/item:w-6 group-hover/item:bg-foreground/60`
+                                                ? "bg-foreground/70"
+                                                : `${it.depth === 2 ? "scale-x-[0.6667]" : "scale-x-[0.4167]"} bg-foreground/15 group-hover/toc:bg-foreground/25 group-hover/item:scale-x-100 group-hover/item:bg-foreground/60`
                                         }`}
                                     />
                                 </span>

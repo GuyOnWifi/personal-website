@@ -167,9 +167,11 @@ export default function HeroVine({ paths, transform, dur = 2.5, amp = 2.6, wave 
                         } as React.CSSProperties;
                         extras.push(
                             <g key={s} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(p.ang + side * (40 + rand(k + 9) * 30)).toFixed(0)}) scale(${size.toFixed(2)})`}>
+                                <g className="vine-sway" data-kind="leaf">
                                 <g className="vine-unfurl" style={style}>
                                     <path d="M0,0 C1.5,-1.2 2,-3.4 5,-3.6 C7.6,-3.7 9.4,-1.4 10.5,0.2 C8.6,1.8 6.6,3.2 4.4,2.8 C2.2,2.4 1.4,1 0,0 Z" fill={rand(k + 3) < 0.5 ? LEAF : LEAF_DARK} />
                                     <path d="M0.6,0 C3.5,-0.6 6.5,-0.6 9.6,0" stroke="#8cc072" strokeWidth={0.35} fill="none" />
+                                </g>
                                 </g>
                             </g>,
                         );
@@ -218,6 +220,7 @@ export default function HeroVine({ paths, transform, dur = 2.5, amp = 2.6, wave 
 function Bloom({ at, delay }: { at: { x: number; y: number }; delay: number }) {
     return (
         <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`}>
+            <g className="vine-sway" data-kind="bloom">
             <g className="vine-unfurl" style={{ "--delay": `${delay.toFixed(2)}s`, "--pd": "1.4s", "--from": "-70deg" } as React.CSSProperties}>
                 <g transform="scale(1.3)">
                     {[0, 72, 144, 216, 288].map((a) => (
@@ -225,6 +228,7 @@ function Bloom({ at, delay }: { at: { x: number; y: number }; delay: number }) {
                     ))}
                     <circle r={1.4} fill={CENTRE} />
                 </g>
+            </g>
             </g>
         </g>
     );

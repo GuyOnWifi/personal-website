@@ -2,40 +2,74 @@
 
 import { useEffect, useRef, useState } from "react";
 import HeroVine from "./HeroVine";
+import NameEffects from "./effects/NameEffects";
+import { useTheme } from "./effects/useTheme";
+import { ambientLoop } from "@/lib/ambientLoop";
 
-interface NodeProps {
-    cx: string | number;
-    cy: string | number;
-    duration?: number;
-    delay?: number;
+// ViewBox of the hero SVG; the HTML star layer below is laid over exactly the
+// same box, so star positions are given in the same user units.
+const VB = { x: -150, y: 130, w: 1300, h: 240 };
+
+/**
+ * One constellation star. These used to be SVG <circle>s pulsing their radius
+ * with SMIL, each under a drop-shadow filter: SVG content can't be composited,
+ * so every frame re-ran style, layout and paint (26 blurs) on the main thread,
+ * ~150-300 ms of CPU per second at 4x throttling, in both themes (SMIL keeps
+ * ticking under display:none). Now each star is an HTML dot with a box-shadow
+ * glow that pulses with a `transform: scale()` WAAPI loop, which the
+ * compositor runs on its own: zero main-thread work per frame (see
+ * lib/ambientLoop.ts for why it isn't a CSS animation).
+ *
+ * The outer span is what NameEffects flares (scale on hover); the inner one
+ * carries the pulse, so the two transforms don't fight.
+ */
+function Star({ x, y, r, glow, duration, delay, lone, active }: {
+    x: number; // screen-space user units (after the letter group's transform)
+    y: number;
+    r: number;
+    glow: number;
+    duration: number;
+    delay: number;
+    lone?: boolean;
+    active: boolean; // only pulse while moonlight shows the stars
+}) {
+    const pulse = useRef<HTMLSpanElement>(null);
+    useEffect(() => {
+        // Unlike CSS animations, WAAPI ones keep running under display:none,
+        // and there the compositor can't take them, so they'd tick on the
+        // main thread every frame for nothing.
+        if (!active) return;
+        const [lo, hi] = lone ? [0.875, 1.25] : [0.778, 1.222];
+        const a = ambientLoop(
+            pulse.current,
+            [{ transform: `scale(${lo})` }, { transform: `scale(${hi})` }, { transform: `scale(${lo})` }],
+            { duration: duration * 1000, delay: delay * 1000, easing: "linear", skipOnLowPower: true },
+        );
+        return () => a?.cancel();
+    }, [duration, delay, lone, active]);
+    return (
+        <span
+            className={lone ? "hero-lone" : "hero-node"}
+            style={
+                {
+                    left: `${((x - VB.x) / VB.w) * 100}%`,
+                    top: `${((y - VB.y) / VB.h) * 100}%`,
+                    "--r": r,
+                    "--glow": glow,
+                } as React.CSSProperties
+            }
+        >
+            <span ref={pulse} className="hero-star" />
+        </span>
+    );
 }
 
-// The radius pulse is SMIL (declarative, runs off the JS main thread); the
-// opacity pulse is CSS. Together they reproduce the old Framer animation.
-const ConstellationNode: React.FC<NodeProps> = ({ cx, cy, duration = 1.5, delay = 0 }) => (
-    <circle
-        cx={cx}
-        cy={cy}
-        r="4.5"
-        fill="var(--accent)"
-        className="hero-node"
-        style={
-            {
-                filter: "drop-shadow(0px 0px 5px var(--accent))",
-                "--d": `${duration}s`,
-                "--delay": `${delay}s`,
-            } as React.CSSProperties
-        }
-    >
-        <animate
-            attributeName="r"
-            values="3.5;5.5;3.5"
-            dur={`${duration}s`}
-            begin={`${delay}s`}
-            repeatCount="indefinite"
-        />
-    </circle>
-);
+// the letter group's transform: translate(500, 250) scale(2) translate(-490, -225)
+const LETTER_SCALE = 2;
+const toScreen = ({ cx, cy }: { cx: number; cy: number }) => ({
+    x: 500 + LETTER_SCALE * (cx - 490),
+    y: 250 + LETTER_SCALE * (cy - 225),
+});
 
 const NODE_COORDS: { cx: number; cy: number }[] = [
     { cx: 320, cy: 260 }, { cx: 260, cy: 260 }, { cx: 250, cy: 220 },
@@ -60,6 +94,7 @@ const LONE_STAR_POSITIONS: { cx: number; cy: number }[] = [
 ];
 
 export default function Hero() {
+    const moonlight = useTheme() === "moonlight";
     const [twinkles, setTwinkles] = useState<{ duration: number; delay: number }[]>([]);
     const [loneStar, setLoneStar] = useState<{ cx: number; cy: number; duration: number; delay: number } | null>(null);
 
@@ -79,29 +114,11 @@ export default function Hero() {
         });
     }, []);
 
-    // Pause everything once the hero scrolls out of view, and keep the SMIL
-    // radius pulses still on low-power devices / reduced motion (the CSS side
-    // of both lives in globals.css). SMIL repaints the SVG, and its 26
-    // drop-shadow filters, on the main thread every frame.
+    // Deliberately no IntersectionObserver to pause the pulses offscreen:
+    // they're compositor animations, which cost next to nothing when nobody is
+    // looking, but any live IntersectionObserver makes Chrome run a
+    // main-thread frame for every tick of them (see Navigation.tsx).
     const rootRef = useRef<HTMLDivElement>(null);
-    const svgRef = useRef<SVGSVGElement>(null);
-    useEffect(() => {
-        const root = rootRef.current;
-        const svg = svgRef.current;
-        if (!root || !svg) return;
-        const still =
-            document.documentElement.hasAttribute("data-lowpower") ||
-            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (still) svg.pauseAnimations();
-        const io = new IntersectionObserver(([entry]) => {
-            root.classList.toggle("hero-paused", !entry.isIntersecting);
-            if (still) return;
-            if (entry.isIntersecting) svg.unpauseAnimations();
-            else svg.pauseAnimations();
-        });
-        io.observe(root);
-        return () => io.disconnect();
-    }, []);
 
     // ViewBox is cropped to the band around the name: (-150,130) to (1150,370).
     // Scaling it roughly to match the screen's aspect ratio and center it.
@@ -130,10 +147,10 @@ export default function Hero() {
 
     return (
         <div ref={rootRef} className="relative h-[8rem] w-full overflow-hidden">
+            <NameEffects rootRef={rootRef} />
             {/* Constellation SVG Container */}
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none p-4">
                 <svg
-                    ref={svgRef}
                     className="w-full h-full"
                     viewBox="-150 130 1300 240"
                     preserveAspectRatio="xMidYMid meet"
@@ -157,45 +174,40 @@ export default function Hero() {
                                     fill="none"
                                 />
                             ))}
-                            {/* Twinkling nodes (rendered on top of all paths) */}
-                            {twinkles.length > 0 &&
-                                NODE_COORDS.map((node, i) => (
-                                    <ConstellationNode
-                                        key={i}
-                                        cx={node.cx}
-                                        cy={node.cy}
-                                        duration={twinkles[i].duration}
-                                        delay={twinkles[i].delay}
-                                    />
-                                ))}
                         </g>
-                        {/* Lone big star, rendered outside the scaled group at its raw coords */}
-                        {loneStar && (
-                            <circle
-                                cx={loneStar.cx}
-                                cy={loneStar.cy}
-                                r="8"
-                                fill="var(--accent)"
-                                className="hero-lone"
-                                style={
-                                    {
-                                        filter: "drop-shadow(0px 0px 8px var(--accent))",
-                                        "--d": `${loneStar.duration}s`,
-                                        "--delay": `${loneStar.delay}s`,
-                                    } as React.CSSProperties
-                                }
-                            >
-                                <animate
-                                    attributeName="r"
-                                    values="7;10;7"
-                                    dur={`${loneStar.duration}s`}
-                                    begin={`${loneStar.delay}s`}
-                                    repeatCount="indefinite"
-                                />
-                            </circle>
-                        )}
                     </g>
                 </svg>
+            </div>
+            {/* Moonlight: the stars, as composited HTML laid over the SVG's
+                viewBox (see Star above and .hero-stars in globals.css) */}
+            <div className="hero-moon hero-stars-frame pointer-events-none" aria-hidden="true">
+                <div className="hero-stars">
+                    {twinkles.length > 0 &&
+                        NODE_COORDS.map((node, i) => (
+                            <Star
+                                key={i}
+                                {...toScreen(node)}
+                                r={4.5 * LETTER_SCALE}
+                                glow={5 * LETTER_SCALE}
+                                duration={twinkles[i].duration}
+                                delay={twinkles[i].delay}
+                                active={moonlight}
+                            />
+                        ))}
+                    {/* Lone big star, outside the scaled letter group at its raw coords */}
+                    {loneStar && (
+                        <Star
+                            x={loneStar.cx}
+                            y={loneStar.cy}
+                            r={8}
+                            glow={8}
+                            duration={loneStar.duration}
+                            delay={loneStar.delay}
+                            active={moonlight}
+                            lone
+                        />
+                    )}
+                </div>
             </div>
 
         </div>

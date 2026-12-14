@@ -1,10 +1,6 @@
 "use client";
 
 import React from "react";
-// `m` + LazyMotion(domAnimation) instead of `motion`: same animations, but the
-// full `motion` component drags all of framer-motion (~38 kB gzipped) into the
-// layout chunk that every page loads.
-import { m, AnimatePresence, LazyMotion, domAnimation } from "framer-motion";
 
 type Theme = "sunlight" | "moonlight";
 
@@ -12,9 +8,12 @@ const EMOJI: Record<Theme, string> = { sunlight: "☀️", moonlight: "🌙" };
 
 // The theme lives on <html data-theme>, set before first paint by the inline
 // script in app/layout.tsx. This just reads it back and flips it.
+//
+// Animations are plain CSS (hover/tap scale, the emoji swap, the hover label):
+// this sits in the nav on every page, and framer-motion here was ~29 kB
+// gzipped of JS shipped to every route for three tiny transitions.
 export default function ThemeToggle() {
     const [theme, setTheme] = React.useState<Theme | null>(null);
-    const [isHovered, setIsHovered] = React.useState(false);
 
     React.useEffect(() => {
         const root = document.documentElement;
@@ -49,49 +48,27 @@ export default function ThemeToggle() {
     };
 
     return (
-        <LazyMotion features={domAnimation}>
-            <div
-                className="relative flex items-center justify-center"
-                onMouseEnter={() => setIsHovered(true)}
-                onMouseLeave={() => setIsHovered(false)}
+        <div className="group/theme relative flex items-center justify-center">
+            <button
+                onClick={toggleTheme}
+                className="p-2 rounded-full hover:bg-foreground/10 transition-[background-color,scale] duration-200 hover:scale-110 active:scale-90 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 flex items-center justify-center text-xl w-11 h-11"
+                aria-label={theme ? `switch theme (current: ${theme})` : "switch theme"}
             >
-                <m.button
-                    onClick={toggleTheme}
-                    className="p-2 rounded-full hover:bg-foreground/10 transition-colors flex items-center justify-center text-xl w-11 h-11"
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                    aria-label={theme ? `switch theme (current: ${theme})` : "switch theme"}
-                >
-                    <AnimatePresence mode="wait">
-                        {theme && (
-                            <m.span
-                                key={theme}
-                                initial={{ y: 16, opacity: 0, rotate: -30 }}
-                                animate={{ y: 0, opacity: 1, rotate: 0 }}
-                                exit={{ y: -16, opacity: 0, rotate: 30 }}
-                                transition={{ duration: 0.2 }}
-                            >
-                                {EMOJI[theme]}
-                            </m.span>
-                        )}
-                    </AnimatePresence>
-                </m.button>
+                {theme && (
+                    // keyed, so each switch remounts it and replays the entrance
+                    <span key={theme} className="theme-emoji-in">
+                        {EMOJI[theme]}
+                    </span>
+                )}
+            </button>
 
-                <AnimatePresence>
-                    {isHovered && theme && (
-                        <m.div
-                            initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, y: 8, scale: 0.95 }}
-                            className="absolute top-full mt-2 z-50 pointer-events-none"
-                        >
-                            <span className="px-2.5 py-1 bg-foreground text-background text-xs rounded-md whitespace-nowrap shadow-lg">
-                                {theme}
-                            </span>
-                        </m.div>
-                    )}
-                </AnimatePresence>
-            </div>
-        </LazyMotion>
+            {theme && (
+                <div className="absolute top-full mt-2 z-50 pointer-events-none opacity-0 translate-y-2 scale-95 transition-[opacity,translate,scale] duration-200 ease-out group-hover/theme:opacity-100 group-hover/theme:translate-y-0 group-hover/theme:scale-100">
+                    <span className="px-2.5 py-1 bg-foreground text-background text-xs rounded-md whitespace-nowrap shadow-lg">
+                        {theme}
+                    </span>
+                </div>
+            )}
+        </div>
     );
 }

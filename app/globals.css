@@ -101,26 +101,64 @@ body {
 }
 
 /* ---- hero constellation (components/Hero.tsx) ----
-   The constellation used to be ~175 Framer Motion components, each running an
-   infinite JS-driven animation. It's pure CSS/SMIL now: the browser drives it
-   and the main thread stays free. Timings come in via --d / --delay. The sky
-   itself (stars) lives in the page-wide Atmosphere layer, so
-   the constellation just floats on top of the same background. */
-/* Paused while the hero is offscreen (Hero.tsx toggles .hero-paused; the SMIL
-   radius pulses are paused there too). Low-power devices and reduced motion
-   keep the constellation nodes still: their SVG opacity/radius pulses (with a
-   drop-shadow each) repaint on the main thread every frame. */
-.hero-paused .hero-node,
-.hero-paused .hero-lone {
-  animation-play-state: paused;
+   The sky itself (stars) lives in the page-wide Atmosphere layer, so the
+   constellation just floats on top of the same background.
+   The stars are HTML laid over the SVG. .hero-stars-frame matches the p-4 box
+   the SVG fills; .hero-stars is the viewBox's "meet" rectangle inside it, so
+   1 user unit = --u. Each star pulses with a transform-only WAAPI loop started
+   in Hero.tsx (compositor thread, no main-thread work per frame; see
+   lib/ambientLoop.ts for why not CSS animations). The old SVG radius pulse
+   was 3.5..5.5 around r=4.5 (7..10 around 8 for the lone star). */
+.hero-stars-frame {
+  position: absolute;
+  inset: 1rem;
+  container-type: size;
 }
-:root[data-lowpower] .hero-node,
-:root[data-lowpower] .hero-lone {
-  animation: none;
+.hero-stars {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100cqw, 100cqh * 1300 / 240);
+  aspect-ratio: 1300 / 240;
+  translate: -50% -50%;
+  container-type: inline-size;
+  --u: calc(100cqw / 1300);
+}
+.hero-node,
+.hero-lone {
+  position: absolute;
+  width: calc(var(--r) * 2 * var(--u));
+  height: calc(var(--r) * 2 * var(--u));
+  margin: calc(var(--r) * -1 * var(--u)) 0 0 calc(var(--r) * -1 * var(--u));
+}
+.hero-star {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--accent);
+  /* matches the old drop-shadow(0 0 <glow>) */
+  box-shadow: 0 0 calc(var(--glow) * 2 * var(--u)) var(--accent);
+}
+
+/* homepage rows slide in, staggered via inline animation-delay (ExperienceList) */
+.xp-in {
+  animation: xp-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+@keyframes xp-in {
+  from { opacity: 0; transform: translateX(-10px); }
+}
+/* the theme toggle's emoji rises in on each switch (ThemeToggle) */
+.theme-emoji-in {
+  display: inline-block;
+  animation: theme-emoji-in 0.2s ease-out backwards;
+}
+@keyframes theme-emoji-in {
+  from { opacity: 0; transform: translateY(16px) rotate(-30deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-node,
-  .hero-lone {
+  .xp-in,
+  .theme-emoji-in {
     animation: none;
   }
 }
@@ -131,6 +169,17 @@ body {
 }
 :root[data-theme="moonlight"] .hero-sun {
   display: none;
+}
+/* The hidden variant's one-shot draw-in animations jump straight to their
+   end state. SVG children keep animating under display:none, and stroke /
+   SVG-transform animations run on the main thread, so otherwise the unseen
+   vine costs a full style+layout pass per frame for its first ~8s. The fill
+   is `forwards`, so switching themes later shows the finished drawing, as
+   it would after the intro anyway. */
+:root[data-theme="moonlight"] .hero-sun :is(.vine-grow, .vine-curl, .vine-unfurl),
+:root[data-theme="sunlight"] .hero-moon .hero-path {
+  animation-duration: 0s;
+  animation-delay: 0s;
 }
 
 /* one-shot self-drawing letter paths; pathLength=1 normalises the dash */

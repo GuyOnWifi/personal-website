@@ -1,0 +1,117 @@
+/* ---- card of the day (components/tarot/TarotWidget.tsx) ----
+   Only transform/opacity animate. The card back is pure CSS, so the collapsed
+   widget costs no image request. */
+
+.tarot-root {
+  --tarot-back-bg: #141a2e;
+  --tarot-back-line: color-mix(in oklab, var(--accent) 45%, transparent);
+  --tarot-back-edge: var(--accent);
+}
+[data-theme="sunlight"] .tarot-root {
+  --tarot-back-bg: #fff8f3;
+  --tarot-back-line: color-mix(in oklab, var(--accent) 38%, transparent);
+  --tarot-back-edge: var(--accent);
+}
+
+.tarot-back {
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 50% 50%, var(--tarot-back-edge) 0 7%, transparent 7.5%),
+    radial-gradient(circle at 50% 50%, transparent 0 17%, var(--tarot-back-line) 17.5% 19.5%, transparent 20%),
+    repeating-linear-gradient(45deg, var(--tarot-back-line) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(-45deg, var(--tarot-back-line) 0 1px, transparent 1px 7px),
+    var(--tarot-back-bg);
+  box-shadow:
+    inset 0 0 0 3px var(--tarot-back-bg),
+    inset 0 0 0 4px var(--tarot-back-edge),
+    0 2px 8px rgb(0 0 0 / 0.25);
+}
+
+/* the collapsed tab */
+.tarot-mini {
+  display: block;
+  width: 1.75rem;
+  aspect-ratio: 300 / 520;
+  transition: transform 0.25s ease;
+}
+@media (min-width: 640px) {
+  .tarot-mini {
+    width: 2.25rem;
+  }
+}
+.tarot-toggle:hover .tarot-mini,
+.tarot-toggle[aria-expanded="true"] .tarot-mini {
+  transform: translateY(-3px) rotate(-4deg);
+}
+
+.tarot-panel {
+  max-height: calc(100dvh - 7rem);
+  transform-origin: bottom left;
+  animation: tarot-in 0.22s ease-out;
+}
+@keyframes tarot-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+/* back-to-face flip once the image has loaded */
+.tarot-flip {
+  perspective: 700px;
+}
+.tarot-flip-inner {
+  position: relative;
+  aspect-ratio: 300 / 520;
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.tarot-flip-inner.is-up {
+  transform: rotateY(180deg);
+}
+.tarot-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.tarot-front {
+  transform: rotateY(180deg);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  background: #efe6d4;
+}
+.tarot-front img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tarot-front img.is-reversed {
+  transform: rotate(180deg);
+}
+
+.tarot-text {
+  animation: tarot-fade 0.4s ease-out;
+}
+@keyframes tarot-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tarot-mini,
+  .tarot-flip-inner {
+    transition: none;
+  }
+  .tarot-panel,
+  .tarot-text {
+    animation: none;
+  }
+  .tarot-toggle:hover .tarot-mini,
+  .tarot-toggle[aria-expanded="true"] .tarot-mini {
+    transform: none;
+  }
+}
