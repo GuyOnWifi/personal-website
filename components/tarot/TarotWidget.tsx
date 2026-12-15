@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Card } from "./cards";
-import { cardImage, drawFor, utcDay } from "./draw";
+import { cardImage, drawFor, localDay } from "./draw";
 import "./tarot.css";
 
 // The card text is ~20 kB, so it lives in its own chunk and is only fetched
@@ -41,9 +41,9 @@ export default function TarotWidget() {
 
     const toggle = () => {
         if (open) return close(false);
-        const day = utcDay();
+        const day = localDay();
         if (draw?.day !== day) {
-            // first open, or the tab has been sitting here past midnight utc
+            // first open, or the tab has been sitting here past midnight
             setDraw({ day, ...drawFor(day) });
             setCard(null);
             setImgReady(false);

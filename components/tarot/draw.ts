@@ -21,9 +21,13 @@ function cyrb53(str: string, seed = 0): number {
     return 4294967296 * (2097151 & h2) + (h1 >>> 0);
 }
 
-/** UTC calendar date as YYYY-MM-DD, so everyone on earth shares a day. */
-export function utcDay(now = new Date()): string {
-    return now.toISOString().slice(0, 10);
+/**
+ * The visitor's own calendar date as YYYY-MM-DD, so the card turns over at
+ * their midnight. Everyone on the same date gets the same card.
+ */
+export function localDay(now = new Date()): string {
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
 
 /** Same date in, same card out. Card and orientation use separate seeds. */

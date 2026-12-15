@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CARDS } from "./cards";
-import { cardImage, drawFor, utcDay } from "./draw";
+import { cardImage, drawFor, localDay } from "./draw";
 
 const GROUPS: { title: string; from: number; to: number }[] = [
     { title: "major arcana", from: 0, to: 22 },
@@ -23,7 +23,7 @@ export default function Deck() {
     const dialog = useRef<HTMLDialogElement>(null);
 
     useEffect(() => {
-        setToday(drawFor(utcDay()));
+        setToday(drawFor(localDay()));
         const n = Number(new URLSearchParams(location.search).get("card"));
         if (location.search.includes("card=") && Number.isInteger(n) && n >= 0 && n < CARDS.length) setOpen(n);
     }, []);

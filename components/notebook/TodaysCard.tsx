@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Card } from "@/components/tarot/cards";
-import { cardImage, drawFor, utcDay } from "@/components/tarot/draw";
+import { cardImage, drawFor, localDay } from "@/components/tarot/draw";
 import styles from "./notebook.module.css";
 
 type Draw = { day: string; index: number; reversed: boolean };
@@ -11,13 +11,26 @@ type Draw = { day: string; index: number; reversed: boolean };
 // The tarot sticker: today's card from the same daily draw as the homepage's
 // card-of-the-day widget, stuck on upside down when it came up reversed.
 // The date is only read on the client, so the server renders a blank card
-// and there's no hydration mismatch around midnight utc.
+// and there's no hydration mismatch around midnight.
 export default function TodaysCard({ label }: { label: string }) {
     const [draw, setDraw] = useState<Draw | null>(null);
     const [card, setCard] = useState<Card | null>(null);
+    // touch screens can't hover to read the card, so the first tap opens the
+    // note and the second goes to the deck
+    const [peek, setPeek] = useState(false);
+    const linkRef = useRef<HTMLAnchorElement>(null);
 
     useEffect(() => {
-        const day = utcDay();
+        if (!peek) return;
+        const away = (e: PointerEvent) => {
+            if (!linkRef.current?.contains(e.target as Node)) setPeek(false);
+        };
+        document.addEventListener("pointerdown", away);
+        return () => document.removeEventListener("pointerdown", away);
+    }, [peek]);
+
+    useEffect(() => {
+        const day = localDay();
         const d = { day, ...drawFor(day) };
         setDraw(d);
         let live = true;
@@ -48,8 +61,15 @@ export default function TodaysCard({ label }: { label: string }) {
             </span>
             {/* the whole sticker is a link to the deck, opened on today's card */}
             <Link
+                ref={linkRef}
                 href={draw ? `/tarot?card=${draw.index}` : "/tarot"}
                 className={styles.stickerLink}
+                data-peek={peek || undefined}
+                onClick={(e) => {
+                    if (peek || !window.matchMedia("(hover: none)").matches) return;
+                    e.preventDefault();
+                    setPeek(true);
+                }}
                 aria-label="see my whole tarot deck"
             />
             <span className={`${styles.caption} ${styles.tarotNote}`}>
