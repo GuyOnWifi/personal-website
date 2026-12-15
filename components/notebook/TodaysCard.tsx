@@ -54,6 +54,7 @@ export default function TodaysCard({ label }: { label: string }) {
                         width={300}
                         height={520}
                         decoding="async"
+                        fetchPriority="low"
                         draggable={false}
                         data-reversed={draw.reversed || undefined}
                     />

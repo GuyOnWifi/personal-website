@@ -20,7 +20,7 @@ export default function IndexTabs({ current: here }: { current: "about" | "blogs
     const nav = usePadNav();
     const router = useRouter();
 
-    // this page has arrived: let a pending desk transition take its snapshot
+    // this page has arrived: the desk move can finish
     useLayoutEffect(() => deskArrived(), [here]);
 
     // fetch the other page ahead of time, so a click can start moving at once
@@ -42,6 +42,9 @@ export default function IndexTabs({ current: here }: { current: "about" | "blogs
                         href={t.href}
                         prefetch={false}
                         className={styles.tab}
+                        // a hover or touch is a good hint: make sure it's ready
+                        onPointerEnter={() => !current && router.prefetch(t.href)}
+                        onPointerDown={() => !current && router.prefetch(t.href)}
                         data-color={t.color}
                         data-current={current}
                         aria-current={current ? "page" : undefined}

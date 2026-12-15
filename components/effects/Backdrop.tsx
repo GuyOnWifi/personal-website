@@ -94,6 +94,19 @@ export default function Backdrop() {
     // a piece that changes sides snaps (no transition) to its hidden spot on the
     // new side before it comes on, instead of sliding over from the old one
     const [jump, setJump] = useState<Scene | null>(null);
+    // the scenes' pictures load once the page has, or on the first hover,
+    // instead of competing with the page itself
+    const [woke, setWoke] = useState(false);
+    useEffect(() => {
+        let id = 0;
+        const later = () => (id = window.setTimeout(() => setWoke(true), 1200));
+        if (document.readyState === "complete") later();
+        else addEventListener("load", later, { once: true });
+        return () => {
+            clearTimeout(id);
+            removeEventListener("load", later);
+        };
+    }, []);
 
     // the chip catches the light like a holographic sticker: the pointer's
     // position across the window stands in for the viewing angle
@@ -121,6 +134,7 @@ export default function Backdrop() {
             const d = (e as CustomEvent<HoverDetail | null>).detail;
             const seq = ++hoverSeq.current;
             if (!d) return setCur(null);
+            setWoke(true);
             const scene = SCENE[d.link] ?? "icon";
             if (scene === "icon" && d.icon) setIcon({ src: d.icon, mono: d.mono });
             if (scene === "chip") setChip(CHIPS[d.link]);
@@ -189,7 +203,7 @@ export default function Backdrop() {
                     <div className="bd-beam-ray" />
                 </div>
                 <div className="bd-beam-spot">
-                    <img src="/eurekahacks-logo.webp" alt="" width={172} height={192} />
+                    {woke && <img src="/eurekahacks-logo.webp" alt="" width={172} height={192} />}
                 </div>
             </div>
 
@@ -197,18 +211,18 @@ export default function Backdrop() {
                 <div className="bd-goose-flight">
                     <span className="bd-honk">honk</span>
                     {/* canada goose, Tom Koerner / USFWS (public domain), background removed */}
-                    <img src="/backdrop/goose.webp" alt="" width={260} height={193} />
+                    {woke && <img src="/backdrop/goose.webp" alt="" width={260} height={193} />}
                 </div>
             </div>
 
             <div className={cls("legogoose", "bd-legogoose")} style={at("legogoose")}>
                 {/* the lego goose we built for hack the north */}
-                <img src="/backdrop/lego-goose.webp" alt="" width={238} height={215} />
+                {woke && <img src="/backdrop/lego-goose.webp" alt="" width={238} height={215} />}
             </div>
 
             <div className={cls("factcheck", "bd-factcheck")} style={at("factcheck")}>
                 <div className="bd-fc-head">
-                    <img src="/factful.png" alt="" width={14} height={14} />
+                    {woke && <img src="/factful.png" alt="" width={14} height={14} />}
                     fact-check
                 </div>
                 <p className="bd-fc-claim">

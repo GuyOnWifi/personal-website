@@ -1,98 +1,53 @@
-/* Going between the notebook and the corkboard (lib/deskTransition.ts):
-   the pad slides down off the desk while the board drops in from above and
-   settles, or the board lifts away and the pad slides back up. The index tabs
-   are captured on their own so they glide between the two spots instead of
-   leaving with the page. The pad and the board carry data-desk-piece. */
+/* Going between the notebook and the corkboard (lib/deskTransition.ts): the
+   pad drops off the bottom of the desk and the board comes down from above,
+   or the board lifts away and the pad slides back up. Both pieces stay solid
+   the whole way, and only translate/rotate move, so it all runs on the
+   compositor. The tabs ride along inside each piece. The pad and the board
+   carry data-desk-piece; html[data-desk] is set for the length of the move. */
 
-[data-desk-piece="pad"] {
-  view-transition-name: desk-pad;
+/* leaving: quick and accelerating, gone in 240ms */
+html[data-desk="to-blogs"] [data-desk-piece="pad"] {
+  animation: desk-off-down 240ms cubic-bezier(0.55, 0, 0.8, 0.4) forwards;
 }
-[data-desk-piece="board"] {
-  view-transition-name: desk-board;
-}
-html[data-desk] [data-desk-tabs] {
-  view-transition-name: desk-tabs;
-}
-
-::view-transition-group(desk-tabs) {
-  animation-duration: 560ms;
-  animation-timing-function: cubic-bezier(0.3, 0.8, 0.3, 1);
+html[data-desk="to-about"] [data-desk-piece="board"] {
+  animation: desk-off-up 240ms cubic-bezier(0.55, 0, 0.8, 0.4) forwards;
 }
 
-/* leaving */
-html[data-desk="to-blogs"]::view-transition-old(desk-pad) {
-  animation: desk-off-down 420ms cubic-bezier(0.5, 0, 0.9, 0.5) both;
+/* arriving: in fast, a touch of overshoot, settled by 460ms */
+html[data-desk="to-blogs"] [data-desk-piece="board"] {
+  animation: desk-on-from-up 460ms cubic-bezier(0.18, 0.9, 0.32, 1.06) both;
 }
-html[data-desk="to-about"]::view-transition-old(desk-board) {
-  animation: desk-off-up 420ms cubic-bezier(0.5, 0, 0.9, 0.5) both;
-}
-
-/* the pad stays on top while it leaves, so it's seen going */
-html[data-desk="to-blogs"]::view-transition-group(desk-pad) {
-  z-index: 2;
+html[data-desk="to-about"] [data-desk-piece="pad"] {
+  animation: desk-on-from-down 460ms cubic-bezier(0.18, 0.9, 0.32, 1.06) both;
 }
 
-/* arriving */
-html[data-desk="to-blogs"]::view-transition-new(desk-board) {
-  animation: desk-on-from-up 600ms 90ms cubic-bezier(0.2, 0.9, 0.3, 1.12) both;
-}
-html[data-desk="to-about"]::view-transition-new(desk-pad) {
-  animation: desk-on-from-down 600ms 90ms cubic-bezier(0.2, 0.9, 0.3, 1.12) both;
-}
-
-/* the desk is the same on both pages: swap it outright instead of blending
-   two full-screen snapshots every frame */
-html[data-desk]::view-transition-old(root) {
-  display: none;
-}
-html[data-desk]::view-transition-new(root) {
-  animation: none;
+/* nothing on the desk takes a click while a piece is moving */
+html[data-desk] [data-desk-piece] {
+  pointer-events: none;
+  will-change: translate, rotate;
 }
 
 @keyframes desk-off-down {
-  65% {
-    opacity: 1;
-  }
   to {
-    transform: translateY(75vh) rotate(5deg);
-    opacity: 0;
+    translate: 0 110vh;
+    rotate: 6deg;
   }
 }
 @keyframes desk-off-up {
-  65% {
-    opacity: 1;
-  }
   to {
-    transform: translateY(-75vh) rotate(-4deg);
-    opacity: 0;
+    translate: 0 -110vh;
+    rotate: -5deg;
   }
 }
 @keyframes desk-on-from-up {
   from {
-    transform: translateY(-70vh) rotate(-4deg);
+    translate: 0 -95vh;
+    rotate: -5deg;
   }
 }
 @keyframes desk-on-from-down {
   from {
-    transform: translateY(70vh) rotate(4deg);
-  }
-}
-
-/* reduced motion: a plain crossfade */
-@keyframes desk-fade-out {
-  to { opacity: 0; }
-}
-@keyframes desk-fade-in {
-  from { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-desk]::view-transition-group(*) {
-    animation-duration: 0s;
-  }
-  html[data-desk]::view-transition-old(*) {
-    animation: desk-fade-out 200ms both;
-  }
-  html[data-desk]::view-transition-new(*) {
-    animation: desk-fade-in 200ms both;
+    translate: 0 95vh;
+    rotate: 5deg;
   }
 }

@@ -10,7 +10,7 @@ import { STICKERS, type Sticker } from "./stickers";
 import NotebookName from "./NotebookName";
 import TodaysCard from "./TodaysCard";
 import styles from "./notebook.module.css";
-import { DOODLE_HUES, doodle, gen, highlighterPath, sketchPaths, socialDoodle, type IconStroke } from "./sketch";
+import { DOODLE_HUES, gen, highlighterPath, sketchPaths, socialDoodle, type IconStroke } from "./sketch";
 
 export interface NotebookItem {
     title: string;
@@ -50,8 +50,8 @@ function Description({ text, link }: { text: string; link?: NotebookItem["descLi
 }
 
 function Doodle({ name, label }: { name: string; label: string }) {
-    const strokes = doodle(name);
     const hue = DOODLE_HUES[name] ?? "currentColor";
+    // paths live in the /doodle-art sprite; colours inherit via custom properties
     return (
         <svg
             className={styles.doodle}
@@ -61,9 +61,7 @@ function Doodle({ name, label }: { name: string; label: string }) {
             aria-label={`${label} logo, sketched`}
             style={{ "--hue": hue } as React.CSSProperties}
         >
-            {strokes.map((s, i) => (
-                <path key={i} d={s.d} className={styles[`d_${s.kind}`]} />
-            ))}
+            <use href={`/doodle-art#${name}`} />
         </svg>
     );
 }
@@ -265,6 +263,24 @@ function StickerArt({ s }: { s: Sticker }) {
                 alt={s.label}
                 loading="lazy"
                 decoding="async"
+                fetchPriority="low"
+                draggable={false}
+            />
+        );
+    }
+    if (s.drawn) {
+        const [, , vbW, vbH] = s.viewBox!.split(/[\s,]+/).map(Number);
+        return (
+            // eslint-disable-next-line @next/next/no-img-element -- a static svg, sized by CSS
+            <img
+                className={`${styles.stickerArt} ${styles.stickerPhoto}`}
+                src={`/sticker-art/${s.id}.svg`}
+                width={s.width}
+                height={Math.round((s.width * vbH) / vbW)}
+                alt={s.label}
+                loading="lazy"
+                decoding="async"
+                fetchPriority="low"
                 draggable={false}
             />
         );

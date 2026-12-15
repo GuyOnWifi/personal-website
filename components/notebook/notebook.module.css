@@ -11,6 +11,11 @@
   initial-value: 0px;
 }
 
+/* while a piece slides off or on (lib/deskTransition), its trip past the
+   edge mustn't grow the page and flash a scrollbar */
+:global(html[data-desk]) .desk {
+  overflow: clip;
+}
 .desk {
   /* ---- sunlight: a pad on a pale desk by a window ---- */
   --desk: #e3ded4;

@@ -4,7 +4,7 @@ import React from "react";
 import ThemeToggle from "./ThemeToggle";
 import ChineseName from "./ChineseName";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 const navItems = [
     { name: "about", href: "/" },
@@ -22,15 +22,17 @@ const PREFETCH = ["/", "/blog"];
 
 export default function Navigation() {
     const router = useRouter();
+    const here = usePathname();
     React.useEffect(() => {
-        const prefetch = () => PREFETCH.forEach((href) => router.prefetch(href));
+        // not the page we're on: that's a second copy of everything just loaded
+        const prefetch = () => PREFETCH.forEach((href) => href !== here && router.prefetch(href));
         if (typeof requestIdleCallback === "function") {
             const id = requestIdleCallback(prefetch, { timeout: 2000 });
             return () => cancelIdleCallback(id);
         }
         const id = setTimeout(prefetch, 300);
         return () => clearTimeout(id);
-    }, [router]);
+    }, [router, here]);
 
     // (the notebook pages carry their own nav, as index tabs: notebook.module.css
     // hides this one beside them)

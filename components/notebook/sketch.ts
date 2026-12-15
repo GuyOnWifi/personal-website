@@ -36,6 +36,13 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 // One marker pass in a 100 x 20 box (stretched to the word with
 // preserveAspectRatio="none"). Chisel-cut start, wobbly long edges, and a
 // ragged tail where the nib lifts off the page.
+// Path data at one decimal: plenty at these sizes (a tenth of a unit is well
+// under a pixel), a fifth smaller than two, and the same on server and client
+// so hydration can't disagree.
+function tidy(d: string): string {
+    return d.replace(/-?\d+\.\d+/g, (v) => String(Math.round(+v * 10) / 10));
+}
+
 export function highlighterPath(text: string): { body: string; dab: string; tilt: number } {
     const rand = rng(seedFrom(text));
     const j = (amt: number) => (rand() - 0.5) * amt;
@@ -104,6 +111,7 @@ const TRACED = {
 // Each logo is a few loose shapes in a 24 x 24 box: an ink outline plus a
 // coloured-pencil hachure in the brand colour. Shapes come from the official
 // marks in /public, simplified so they still read at ~20px.
+export const DOODLE_NAMES = (): string[] => Object.keys(SHAPES);
 const SHAPES: Record<string, (c: Ctx) => ReturnType<typeof gen.path>[]> = {
     waterloo: ({ o, hatch }) => [
         gen.path("M4 3 H20 V11 C20 17 16 20 12 22 C8 20 4 17 4 11 Z", o({ fill: hatch })),
@@ -244,7 +252,7 @@ function skyPaths(seed: string, shapes: (o: (e?: Options) => Options) => ReturnT
     });
     return shapes(o).flatMap((d) =>
         // rounded so server and client float maths can't disagree at hydration
-        gen.toPaths(d).map((p) => ({ d: p.d.replace(/-?\d+\.\d+/g, (n) => (+n).toFixed(2)), fill: p.stroke !== "ink" })),
+        gen.toPaths(d).map((p) => ({ d: tidy(p.d), fill: p.stroke !== "ink" })),
     );
 }
 
@@ -305,7 +313,7 @@ function iconPaths(seed: string, shapes: (o: (e?: Options) => Options) => Return
     });
     return shapes(o).flatMap((d) =>
         gen.toPaths(d).map((p) => ({
-            d: p.d.replace(/-?\d+\.\d+/g, (v) => (+v).toFixed(2)),
+            d: tidy(p.d),
             fill: p.stroke !== "ink",
             w: p.strokeWidth,
         })),
@@ -354,7 +362,7 @@ type Shape = ReturnType<typeof gen.path>;
 function colorPaths(shapes: Shape[]): ColorStroke[] {
     return shapes.flatMap((d) =>
         gen.toPaths(d).map((p) => ({
-            d: p.d.replace(/-?\d+\.\d+/g, (v) => (+v).toFixed(2)),
+            d: tidy(p.d),
             stroke: p.stroke,
             w: p.strokeWidth,
             fill: p.fill && p.fill !== "none" ? p.fill : undefined,

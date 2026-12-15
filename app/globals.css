@@ -356,7 +356,9 @@ body {
 /* ---- SVG whiteboard windows (components/SvgWindow.tsx) ---- */
 @font-face {
   font-family: "Excalifont";
-  src: url("/fonts/Excalifont.ttf") format("truetype");
+  /* Latin subset of the Excalidraw font (public/fonts/Excalifont.ttf is the
+     full file): pyftsubset to U+0020-017F plus punctuation and arrows. */
+  src: url("/fonts/Excalifont.woff2") format("woff2");
   font-display: swap;
 }
 .svg-window .svg-window-canvas {

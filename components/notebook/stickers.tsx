@@ -6,11 +6,13 @@
 // - `art`: inline SVG (drawn shapes, or an official logo file via <image>).
 //   The white die-cut border comes from the #nb-diecut filter, so the art
 //   only needs its own shapes.
+// - `drawn`: drawn for this page with rough.js, prerendered to a static SVG
+//   file with its die-cut border (drawnStickers.ts, app/sticker-art) and
+//   lazy-loaded, so the page doesn't carry its path data.
 // - `photo`: a raster cut-out whose white border is baked into the file
 //   (photos are cut with rembg and given a dilated-alpha border offline).
 
 import type { ReactElement } from "react";
-import { bikeDoodle, cactusDoodle, chrysanthemumDoodle, dandelionDoodle, snowflakeDoodle, strawberryDoodle, type ColorStroke } from "./sketch";
 
 export interface Sticker {
     id: string;
@@ -19,6 +21,9 @@ export interface Sticker {
     // handwritten note that shows on hover
     caption: string;
     art?: () => ReactElement;
+    // drawn with rough.js (drawnStickers.ts) and served as a static file,
+    // /sticker-art/{id}.svg, so its path data stays out of the page
+    drawn?: boolean;
     // viewBox of the art, padded ~6 units so the border isn't clipped
     viewBox?: string;
     photo?: { src: string; w: number; h: number };
@@ -38,36 +43,6 @@ export interface Sticker {
 // excalidraw from the excalidraw repo's favicon (tile removed), obsidian from
 // obsidian.md's gradient logo, neovim from neovim.io's mark, arch / nvidia from Simple Icons (CC0) in brand
 // colours.
-
-// Drawn for this page with rough.js (sketch.ts): the bike after the silver
-// giant atx i ride; the strawberry, the cactus, the chrysanthemum, the
-// snowflake and the dandelion in the same marker style.
-function Drawn({ strokes }: { strokes: ColorStroke[] }) {
-    return (
-        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-            {strokes.map((p, i) =>
-                p.fill ? (
-                    <path key={i} d={p.d} fill={p.fill} />
-                ) : (
-                    <path key={i} d={p.d} stroke={p.stroke} strokeWidth={p.w} />
-                ),
-            )}
-        </g>
-    );
-}
-
-const BIKE = bikeDoodle();
-const Bike = () => <Drawn strokes={BIKE} />;
-const STRAWBERRY = strawberryDoodle();
-const Strawberry = () => <Drawn strokes={STRAWBERRY} />;
-const CACTUS = cactusDoodle();
-const Cactus = () => <Drawn strokes={CACTUS} />;
-const CHRYSANTHEMUM = chrysanthemumDoodle();
-const Chrysanthemum = () => <Drawn strokes={CHRYSANTHEMUM} />;
-const SNOWFLAKE = snowflakeDoodle();
-const Snowflake = () => <Drawn strokes={SNOWFLAKE} />;
-const DANDELION = dandelionDoodle();
-const Dandelion = () => <Drawn strokes={DANDELION} />;
 
 function Arch() {
     return <image href="/stickers/archlinux.svg" x={0} y={0} width={24} height={24} />;
@@ -94,7 +69,7 @@ const THINGS: Omit<Sticker, "at" | "atPhone" | "z">[] = [
         id: "bike",
         label: "a drawing of a silver giant hardtail mountain bike",
         caption: "my giant atx",
-        art: Bike,
+        drawn: true,
         viewBox: "-2 14 212 136",
         width: 340,
         tilt: -4,
@@ -120,7 +95,7 @@ const THINGS: Omit<Sticker, "at" | "atPhone" | "z">[] = [
         id: "strawberry",
         label: "a strawberry",
         caption: "the house fruit",
-        art: Strawberry,
+        drawn: true,
         viewBox: "6 0 108 120",
         width: 140,
         tilt: -10,
@@ -129,7 +104,7 @@ const THINGS: Omit<Sticker, "at" | "atPhone" | "z">[] = [
         id: "cactus",
         label: "a cactus",
         caption: "low maintenance",
-        art: Cactus,
+        drawn: true,
         viewBox: "4 6 106 128",
         width: 130,
         tilt: 6,
@@ -138,7 +113,7 @@ const THINGS: Omit<Sticker, "at" | "atPhone" | "z">[] = [
         id: "chrysanthemum",
         label: "a chrysanthemum",
         caption: "my favorite tea",
-        art: Chrysanthemum,
+        drawn: true,
         viewBox: "10 0 92 132",
         width: 136,
         tilt: -4,
@@ -147,7 +122,7 @@ const THINGS: Omit<Sticker, "at" | "atPhone" | "z">[] = [
         id: "snowflake",
         label: "a snowflake",
         caption: "favorite season",
-        art: Snowflake,
+        drawn: true,
         viewBox: "2 2 116 116",
         width: 110,
         tilt: 8,
@@ -156,7 +131,7 @@ const THINGS: Omit<Sticker, "at" | "atPhone" | "z">[] = [
         id: "dandelion",
         label: "a dandelion clock",
         caption: "freedom",
-        art: Dandelion,
+        drawn: true,
         viewBox: "8 0 108 132",
         width: 134,
         tilt: -6,
