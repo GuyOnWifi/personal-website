@@ -16,6 +16,8 @@ export interface NotebookItem {
     title: string;
     company: string;
     description?: string;
+    // a phrase in the description that links out, e.g. to the tweet
+    descLink?: { text: string; href: string };
     after?: string;
     // key into the doodle set in sketch.ts
     doodle: string;
@@ -32,6 +34,20 @@ export interface NotebookSection {
 }
 
 /* ---- small pieces ---- */
+
+function Description({ text, link }: { text: string; link?: NotebookItem["descLink"] }) {
+    const at = link ? text.indexOf(link.text) : -1;
+    if (!link || at < 0) return <>{text}</>;
+    return (
+        <>
+            {text.slice(0, at)}
+            <a className={styles.descLink} href={link.href} target="_blank" rel="noreferrer">
+                {link.text}
+            </a>
+            {text.slice(at + link.text.length)}
+        </>
+    );
+}
 
 function Doodle({ name, label }: { name: string; label: string }) {
     const strokes = doodle(name);
@@ -199,7 +215,7 @@ function Section({ section, startIndex }: { section: NotebookSection; startIndex
                         </span>
                         {item.description && (
                             <HoverZone className={`${styles.desc} ${styles.zone}`} hover={hoverOf(item)}>
-                                {item.description}
+                                <Description text={item.description} link={item.descLink} />
                             </HoverZone>
                         )}
                     </li>

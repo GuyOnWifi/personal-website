@@ -57,6 +57,7 @@ const previously: NotebookSection = {
             company: "Writeup",
             description:
                 "vllm-style engine: 14x throughput, ~98% of vllm on an rtx 3060 (250k views).",
+            descLink: { text: "250k views", href: "https://x.com/GuyOnWifi/status/2127794447152795796" },
             doodle: "qwen",
             icon: "/qwen.svg",
             iconMono: true,
