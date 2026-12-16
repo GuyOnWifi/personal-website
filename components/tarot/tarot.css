@@ -1,30 +1,43 @@
 /* ---- card of the day (components/tarot/TarotWidget.tsx) ----
-   Only transform/opacity animate. The card back is pure CSS, so the collapsed
-   widget costs no image request. */
+   Only transform/opacity animate. The card back is two small cached SVG masks
+   (see .tarot-back), so the collapsed widget never loads a card image. */
 
 .tarot-root {
   --tarot-back-bg: #141a2e;
-  --tarot-back-line: color-mix(in oklab, var(--accent) 45%, transparent);
+  --tarot-back-line: color-mix(in oklab, var(--accent) 60%, transparent);
   --tarot-back-edge: var(--accent);
 }
 [data-theme="sunlight"] .tarot-root {
-  --tarot-back-bg: #fff8f3;
-  --tarot-back-line: color-mix(in oklab, var(--accent) 38%, transparent);
-  --tarot-back-edge: var(--accent);
+  --tarot-back-bg: #fff3ea;
+  --tarot-back-edge: color-mix(in oklab, var(--accent) 80%, #3a1020);
+  --tarot-back-line: color-mix(in oklab, var(--accent) 85%, transparent);
 }
 
+/* The back is hand drawn (components/tarot/backArt.ts): two white-line SVGs
+   used as masks, so each layer takes a theme colour. They're cached for a
+   day, so bump ?v= whenever the art changes. */
 .tarot-back {
+  position: relative;
   border-radius: 6px;
-  background:
-    radial-gradient(circle at 50% 50%, var(--tarot-back-edge) 0 7%, transparent 7.5%),
-    radial-gradient(circle at 50% 50%, transparent 0 17%, var(--tarot-back-line) 17.5% 19.5%, transparent 20%),
-    repeating-linear-gradient(45deg, var(--tarot-back-line) 0 1px, transparent 1px 7px),
-    repeating-linear-gradient(-45deg, var(--tarot-back-line) 0 1px, transparent 1px 7px),
-    var(--tarot-back-bg);
-  box-shadow:
-    inset 0 0 0 3px var(--tarot-back-bg),
-    inset 0 0 0 4px var(--tarot-back-edge),
-    0 2px 8px rgb(0 0 0 / 0.25);
+  background: var(--tarot-back-bg);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  overflow: hidden;
+}
+.tarot-back::before,
+.tarot-back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--tarot-back-mask) center / 100% 100% no-repeat;
+  mask: var(--tarot-back-mask) center / 100% 100% no-repeat;
+}
+.tarot-back::before {
+  --tarot-back-mask: url("/tarot-back/line.svg?v=2");
+  background: var(--tarot-back-line);
+}
+.tarot-back::after {
+  --tarot-back-mask: url("/tarot-back/accent.svg?v=2");
+  background: var(--tarot-back-edge);
 }
 
 /* the collapsed tab */

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CARDS } from "./cards";
 import { cardImage, drawFor, localDay } from "./draw";
+import Spread from "./Spread";
 
 const GROUPS: { title: string; from: number; to: number }[] = [
     { title: "major arcana", from: 0, to: 22 },
@@ -66,6 +67,8 @@ export default function Deck() {
                 </button>
             )}
 
+            <Spread onOpen={setOpen} />
+
             {GROUPS.map((g) => (
                 <section key={g.title} className="mt-12">
                     <h2 className="text-xl font-semibold">{g.title}</h2>
@@ -93,7 +96,7 @@ export default function Deck() {
                                         />
                                         <span className="mt-1.5 block text-xs leading-snug text-foreground/70 group-hover:text-foreground">
                                             {c.name}
-                                            {today?.index === i && <span className="text-accent-text"> · today</span>}
+                                            {today?.index === i && <span className="text-accent-text"> (today)</span>}
                                         </span>
                                     </button>
                                 </li>
@@ -125,7 +128,7 @@ export default function Deck() {
                         <div className="min-w-0 text-sm leading-relaxed">
                             <p className="text-xs text-foreground/55">
                                 {card.arcana}
-                                {isToday && " · today's card"}
+                                {isToday && ", today's card"}
                             </p>
                             <h2 className="mt-1 text-2xl font-semibold leading-tight">{card.name}</h2>
                             <p className="mt-3 text-foreground/75">{card.scene}</p>

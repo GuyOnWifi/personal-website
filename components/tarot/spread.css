@@ -1,0 +1,185 @@
+/* ---- draw a spread (components/tarot/Spread.tsx) ----
+   The pile shuffles, then each card flies from the pile to its slot
+   (--dx/--dy are set from the pile's position before the first frame).
+   Only translate/rotate/opacity animate. */
+
+.spread-controls {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.spread-pile {
+  position: relative;
+  flex-shrink: 0;
+  width: 3.25rem;
+  aspect-ratio: 300 / 520;
+}
+.spread-pile > span {
+  position: absolute;
+  inset: 0;
+}
+.spread-pile > span:nth-child(1) { translate: 3px 3px; }
+.spread-pile > span:nth-child(2) { translate: 1.5px 1.5px; }
+.spread-pile[data-shuffling] > span:nth-child(1) { animation: pile-cut-l 420ms ease-in-out; }
+.spread-pile[data-shuffling] > span:nth-child(3) { animation: pile-cut-r 420ms ease-in-out; }
+@keyframes pile-cut-l {
+  45% { translate: -70% 4px; rotate: -10deg; }
+}
+@keyframes pile-cut-r {
+  45% { translate: 70% -4px; rotate: 10deg; }
+}
+
+/* ---- the table ---- */
+
+.spread-table {
+  --gap: 0.75rem;
+  --ch: calc(var(--cw) * 52 / 30);
+  display: grid;
+  justify-content: center;
+  gap: var(--gap);
+  margin-top: 0.75rem;
+  padding: 1rem 0;
+  grid-template-columns: repeat(var(--cols), var(--cw));
+}
+.spread-table[data-spread="one"] {
+  --cw: clamp(150px, 42vw, 210px);
+  --cols: 1;
+  grid-template-areas: "a";
+}
+.spread-table[data-spread="three"] {
+  --cw: clamp(92px, 27vw, 170px);
+  --cols: 3;
+  grid-template-areas: "a b c";
+}
+.spread-table[data-spread="five"] {
+  --cw: clamp(78px, 24vw, 128px);
+  --cols: 3;
+  grid-template-areas:
+    ". e ."
+    "b a c"
+    ". d .";
+}
+.spread-table[data-spread="five-row"] {
+  --cw: clamp(58px, 16vw, 120px);
+  --gap: 0.5rem;
+  --cols: 5;
+  grid-template-areas: "a b c d e";
+}
+/* the cross on the left (centred a half-card down), the staff of four on the right */
+.spread-table[data-spread="celtic"] {
+  --cw: clamp(56px, 15vw, 104px);
+  --cols: 4;
+  column-gap: calc(var(--cw) * 0.45);
+  row-gap: var(--gap);
+  grid-template-rows: repeat(8, calc((var(--ch) - var(--gap)) / 2));
+  grid-template-areas:
+    ". . . j"
+    ". e . j"
+    ". e . i"
+    "d a f i"
+    "d a f h"
+    ". c . h"
+    ". c . g"
+    ". . . g";
+}
+.spread-table[data-spread="celtic"] .spread-slot {
+  align-self: center;
+}
+
+.spread-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  rotate: var(--tilt);
+  animation: spread-deal 560ms cubic-bezier(0.2, 0.75, 0.25, 1) var(--delay) both;
+}
+.spread-slot[data-cross] {
+  z-index: 1;
+}
+@keyframes spread-deal {
+  from {
+    translate: var(--dx, 0) var(--dy, 0);
+    rotate: -14deg;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+}
+
+.spread-card {
+  display: block;
+  width: var(--cw);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: translate 0.2s ease;
+}
+.spread-slot[data-cross] .spread-card {
+  rotate: 90deg;
+}
+.spread-card:hover {
+  translate: 0 -4px;
+}
+.spread-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+/* the next face-down card breathes a little, once the deal has landed */
+.spread-card[data-next] .tarot-back {
+  animation: spread-nudge 2.4s ease-in-out calc(var(--delay) + 900ms) infinite;
+}
+@keyframes spread-nudge {
+  0%, 70%, 100% { box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
+  35% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 45%, transparent), 0 6px 16px rgb(0 0 0 / 0.3); }
+}
+
+.spread-label {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+  color: color-mix(in oklab, var(--foreground) 65%, transparent);
+}
+.spread-num {
+  position: absolute;
+  top: -0.55rem;
+  left: -0.55rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: var(--background);
+  border: 1px solid color-mix(in oklab, var(--foreground) 25%, transparent);
+  pointer-events: none;
+}
+.spread-slot[data-cross] .spread-num {
+  top: auto;
+  left: auto;
+  right: -0.9rem;
+  bottom: 30%;
+}
+
+.spread-read {
+  animation: tarot-fade 0.4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spread-slot,
+  .spread-pile > span,
+  .spread-card[data-next] .tarot-back {
+    animation: none !important;
+  }
+  .spread-card {
+    transition: none;
+  }
+}
+
+.spread-card .tarot-flip-inner {
+  display: block;
+}
